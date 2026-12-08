@@ -239,6 +239,21 @@ body[data-theme="fadaa"] #island:not(.vertical).idle.eyes .l-eyes .eyes {
   77%, 94%           { opacity: 0; transform: scale(.35); }
 }
 
+/* ---- a long notification runs across the bar, the way its own language reads ----
+   renderer.js stamps dir on .l-toast from the label's first letter and measures the
+   overrun, so Arabic enters at the left and travels right, English the other way. */
+/* unscoped and low-specificity on purpose: .l-toast.vol #t-label must still win and hide it */
+.t-run { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.t-run #t-label { display: inline-block; }
+body[data-theme="fadaa"] .l-toast.long #t-label {
+  will-change: transform;
+  animation: fd-toast-run var(--fd-run, 9s) linear infinite;
+}
+@keyframes fd-toast-run {
+  from { transform: translateX(var(--fd-from, 0)); }
+  to   { transform: translateX(var(--fd-to, 0)); }
+}
+
 /* ---- the LED read-out ---- */
 /* The clock and the telemetry are a dot-matrix panel, not text in a display face: a dot grid is
  * clipped to the glyphs, so the numerals are made of the same micro-cubes whatever font the
@@ -346,6 +361,7 @@ body[data-theme="fadaa"] #island.eyes-asleep .l-eyes .eye { box-shadow: none; }
 body.no-anim[data-theme="fadaa"] .najm-star,
 body.no-anim[data-theme="fadaa"] .fd-sky,
 body[data-theme="fadaa"] .fd-sky[hidden] { display: none; }
+body.no-anim[data-theme="fadaa"] .l-toast.long #t-label,
 body.no-anim[data-theme="fadaa"] .tint::before,
 body.no-anim[data-theme="fadaa"] .tint::after,
 body.no-anim[data-theme="fadaa"] .clip::before,
