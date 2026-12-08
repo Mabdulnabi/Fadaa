@@ -296,3 +296,35 @@ body.searching .chip.miss { display: none !important; }
 .bs-sample[data-s="gilt"]   { font-weight: 800; background: linear-gradient(177deg, #FFF0C4 6%, #E5A93C 42%, #9C6B1E 72%, #F4D99A 96%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .bs-sample[data-s="quiet"]  { font-weight: 500; color: rgba(226, 238, 248, .62); }
 .bs-name { font-size: 11px; font-weight: 550; color: var(--text-2); }
+
+/* ---------- the sidebar reads as a list of places, not a list of glyphs ----------
+   Each page carries a coloured tile the way a system Settings window does, so the eye finds a
+   page by its colour before it reads the word. The groups are the same four the pages fall into
+   anyway; naming them saves the reader from inferring the boundaries. */
+.side-group {
+  margin: 14px 8px 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--text-3);
+}
+.side-group:first-of-type { margin-top: 4px; }
+.ni {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
+  background: var(--ni-bg, #39404d); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .14);
+}
+.ni svg { width: 13px; height: 13px; stroke: #fff; }
+.ni.big { width: 34px; height: 34px; border-radius: 10px; }
+.ni.big svg { width: 19px; height: 19px; }
+.ni[data-c="slate"]  { --ni-bg: #5b6472; }
+.ni[data-c="blue"]   { --ni-bg: #2f6fe4; }
+.ni[data-c="violet"] { --ni-bg: #7c5cff; }
+.ni[data-c="gold"]   { --ni-bg: #c9922e; }
+.ni[data-c="teal"]   { --ni-bg: #14867a; }
+.ni[data-c="red"]    { --ni-bg: #d0453f; }
+.ni[data-c="green"]  { --ni-bg: #2f8f46; }
+.ni[data-c="orange"] { --ni-bg: #d4722a; }
+.ni[data-c="pink"]   { --ni-bg: #c0407e; }
+.ni[data-c="cyan"]   { --ni-bg: #1d7fa3; }
+
+/* every page opens the same way: the tile that names it, then what the page is for */
+.page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.page-head h1 { margin: 0; }
+.page-head small { display: block; margin-top: 2px; color: var(--text-3); font-size: 12.5px; }

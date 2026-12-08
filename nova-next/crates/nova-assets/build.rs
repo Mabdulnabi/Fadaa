@@ -188,12 +188,12 @@ const PATCHES: &[(&str, &str, &str)] = &[
     (
         "prefs/index.html",
         "      <a href=\"#themes-page\" data-page=\"themes-page\">",
-        "      <a href=\"#widgets\" data-page=\"widgets\"><svg viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"8\" rx=\"2.5\"/><rect x=\"3\" y=\"13\" width=\"8\" height=\"8\" rx=\"2.5\"/><rect x=\"13\" y=\"13\" width=\"8\" height=\"8\" rx=\"2.5\"/></svg>Widgets</a>\n      <a href=\"#themes-page\" data-page=\"themes-page\">",
+        "      <a href=\"#widgets\" data-page=\"widgets\"><i class=\"ni\" data-c=\"cyan\"><svg viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"8\" rx=\"2.5\"/><rect x=\"3\" y=\"13\" width=\"8\" height=\"8\" rx=\"2.5\"/><rect x=\"13\" y=\"13\" width=\"8\" height=\"8\" rx=\"2.5\"/></svg></i>Widgets</a>\n      <a href=\"#themes-page\" data-page=\"themes-page\">",
     ),
     (
         "prefs/index.html",
         "      <section id=\"themes-page\" class=\"page\">\n",
-        "      <section id=\"widgets\" class=\"page\">\n        <h1>Widgets</h1>\n        <div class=\"group\">\n          <div class=\"card\">\n            <label class=\"row\"><div class=\"txt\"><b>Show widgets on the desktop</b><small>Click a widget below to put it on your desktop. Drag it there to place it; right-click it for more</small></div><input type=\"checkbox\" class=\"sw\" id=\"wg-on\"></label>\n          </div>\n        </div>\n        <div class=\"group\">\n          <h2>On your desktop</h2>\n          <div class=\"card\" id=\"wg-now\"></div>\n        </div>\n        <div class=\"group\">\n          <h2>Add a widget</h2>\n          <div class=\"wg-gallery\" id=\"wg-gallery\"></div>\n        </div>\n        <div class=\"group\">\n          <h2>Add a ready group</h2>\n          <div class=\"wg-gallery\" id=\"wg-groups\"></div>\n        </div>\n        <div class=\"group\">\n          <div class=\"card\">\n            <div class=\"row\"><div class=\"txt\"><b>Put them back in place</b><small>Every widget to the first clear place from the top-right corner of the screen</small></div><button class=\"btn\" id=\"wg-reset\">Reset places</button></div>\n          </div>\n        </div>\n      </section>\n      <section id=\"themes-page\" class=\"page\">\n",
+        "      <section id=\"widgets\" class=\"page\">\n        <header class=\"page-head\"><i class=\"ni big\" data-c=\"cyan\"><svg viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"8\" rx=\"2.5\"/><rect x=\"3\" y=\"13\" width=\"8\" height=\"8\" rx=\"2.5\"/><rect x=\"13\" y=\"13\" width=\"8\" height=\"8\" rx=\"2.5\"/></svg></i><span><h1>Widgets</h1><small>Cards that live on the desktop itself</small></span></header>\n        <div class=\"group\">\n          <div class=\"card\">\n            <label class=\"row\"><div class=\"txt\"><b>Show widgets on the desktop</b><small>Click a widget below to put it on your desktop. Drag it there to place it; right-click it for more</small></div><input type=\"checkbox\" class=\"sw\" id=\"wg-on\"></label>\n          </div>\n        </div>\n        <div class=\"group\">\n          <h2>On your desktop</h2>\n          <div class=\"card\" id=\"wg-now\"></div>\n        </div>\n        <div class=\"group\">\n          <h2>Add a widget</h2>\n          <div class=\"wg-gallery\" id=\"wg-gallery\"></div>\n        </div>\n        <div class=\"group\">\n          <h2>Add a ready group</h2>\n          <div class=\"wg-gallery\" id=\"wg-groups\"></div>\n        </div>\n        <div class=\"group\">\n          <div class=\"card\">\n            <div class=\"row\"><div class=\"txt\"><b>Put them back in place</b><small>Every widget to the first clear place from the top-right corner of the screen</small></div><button class=\"btn\" id=\"wg-reset\">Reset places</button></div>\n          </div>\n        </div>\n      </section>\n      <section id=\"themes-page\" class=\"page\">\n",
     ),
     ("prefs/index.html", "  <script src=\"prefs.js\"></script>\n", "  <script src=\"prefs.js\"></script>\n  <script src=\"widgets.js\"></script>\n"),
     (
@@ -347,11 +347,11 @@ const PATCHES: &[(&str, &str, &str)] = &[
     ("views/reminders.js", "  function show(item) {\n    layer.className", "  function show(item) {\n    if (item.html == null && feat('taskbarStrip') && bridge.stripCard) {\n      bridge.stripCard({ name: item.badge || KIND_NAME[item.kind] || '', text: item.text, ref: item.ref || '', quran: isQuran(item), ms: item.ms || showMs() });\n      schedule();\n      return;\n    }\n    layer.className"),
     // (1.8.7) simpler Settings: the companion page goes (its features stay on, see nova-core
     // features.rs FIXED_ON); the water reminder moves to Alerts & Privacy, before Privacy
-    ("prefs/index.html", r##"      <a href="#companion" data-page="companion"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>Companion</a>
+    ("prefs/index.html", r##"      <a href="#companion" data-page="companion"><i class="ni" data-c="gold"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></i>Companion</a>
 "##, ""),
     ("prefs/index.html", r##"      <!-- COMPANION -->
       <section id="companion" class="page">
-        <h1>Companion</h1>
+        <header class="page-head"><i class="ni big" data-c="gold"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></i><span><h1>Companion</h1><small>نَجم: the character and the assistant</small></span></header>
         <div class="group">
           <h2>Najm</h2>
           <div class="card">
