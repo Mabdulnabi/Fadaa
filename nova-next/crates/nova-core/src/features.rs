@@ -18,6 +18,8 @@ pub fn defaults() -> Map<String, Value> {
         ("slideClock", json!(true)),
         ("slideStats", json!(true)),
         ("slidePrayer", json!(true)),
+        // the collapsed bar: wide enough for a slot at each end (the default), or 1.7's narrow pill
+        ("barWide", json!(true)),
         ("slideNet", json!(false)), // (1.8.7) ↓ ↑ and the ping on the closed island
         // live activities
         ("mediaPill", json!(true)),

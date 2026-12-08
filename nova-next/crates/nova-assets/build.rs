@@ -69,6 +69,10 @@ const PATCHES: &[(&str, &str, &str)] = &[
     ("renderer.js", "  idle: [236, 32], compact: [300, 32], toast: [340, 34], peek: [400, 78], expanded: [548, 232],
 ", "  idle: [380, 32], compact: [300, 32], toast: [340, 34], peek: [400, 78], expanded: [548, 232],
 "),
+    // the collapsed bar's two widths, and toasts that read in their own direction (renderer.js)
+    ("renderer.js", "  document.body.classList.toggle('no-blur', state.features.noBlur === true);\n", "  document.body.classList.toggle('no-blur', state.features.noBlur === true);\n  // the collapsed bar's width: miqat.css widens it, this takes it back to the narrow pill\n  document.body.classList.toggle('bar-compact', state.features.barWide === false);\n"),
+    ("renderer.js", "  let [w, h] = (anchor.vertical ? VDIMS : DIMS)[lastMode] || DIMS.idle;\n", "  let [w, h] = (anchor.vertical ? VDIMS : DIMS)[lastMode] || DIMS.idle;\n  if (!anchor.vertical && lastMode === 'idle' && state.features.barWide === false) w = 236;\n"),
+    ("renderer.js", "  $('#t-label').textContent = label;\n", "  $('#t-label').textContent = label;\n  t.dir = /^[^\\p{L}]*[\\p{Script=Arabic}\\p{Script=Hebrew}]/u.test(label || '') ? 'rtl' : 'ltr';\n"),
     // our eyes and our character, in place of Nova's
     ("index.html", "  <script src=\"views/nova.js\"></script>\n", "  <script src=\"miqat/eyes.js\"></script>\n"),
     ("index.html", "  <script src=\"views/scene.js\"></script>\n", "  <script src=\"miqat/character.js\"></script>\n"),

@@ -16,6 +16,9 @@
 /* the bar is one width, whatever it is showing (docs/the-bar.md) */
 #island { --core-w: 34px; }
 #island.idle    { --w: 380px; --h: 32px; --r: 16px; }
+/* Settings › Island › Collapsed › Wide bar, off: 1.7's narrow pill. renderer.js centres the
+   bar on a width it keeps in its own table, so it has the same two numbers. */
+body.bar-compact #island:not(.vertical).idle { --w: 236px; }
 #island.compact { --w: 380px; --h: 32px; --r: 16px; }
 
 /* Qur'anic text is always the KFGQPC face, wherever it appears */

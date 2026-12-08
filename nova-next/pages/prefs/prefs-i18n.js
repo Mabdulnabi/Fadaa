@@ -59,6 +59,8 @@
     '4 small': 'أربعة صغيرة',
     '3 wide': 'ثلاثة عريضة',
     'Next prayer': 'الصلاة القادمة',
+    'Wide bar': 'بار عريض',
+    'Room for a slot at each end of Najm; off for the narrow pill': 'متّسع لعنصر على كل طرف من نَجم؛ وإن أُطفئ عاد إلى الكبسولة الضيقة',
     'Five prayers': 'الصلوات الخمس',
     "Sun's path": 'مسار الشمس',
     'Day name': 'اسم اليوم',
