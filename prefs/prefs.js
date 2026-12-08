@@ -41,10 +41,34 @@ $('#themes').addEventListener('click', (e) => {
   saved(`${card.querySelector('b').textContent} theme`);
 });
 
+// ---- the bar's read-out style ----
+// The sample carries its own style so this table is the only place the seven are described in
+// Settings; the bar itself gets them from miqat/fadaa.css, keyed on the same ids.
+const BAR_STYLES = [
+  ['dot',    'Dot matrix', 'Numerals built from micro-cubes'],
+  ['brass',  'Brass',      'Struck into warm metal'],
+  ['orbit',  'Orbit',      'Thin and wide, with a cold halo'],
+  ['relief', 'Relief',     'Cut into the surface, no light of its own'],
+  ['ember',  'Ember',      'Carried by the glow'],
+  ['frost',  'Frost',      'Crisp, with no bloom at all'],
+  ['gilt',   'Gilt',       'The glyphs are the metal'],
+  ['quiet',  'Quiet',      'Steps back; nothing competes with the screen'],
+];
+$('#bar-styles').innerHTML = BAR_STYLES.map(([id, name, desc]) => `
+  <button class="bs-card" type="button" role="radio" aria-checked="false" data-barstyle="${id}" title="${desc}">
+    <span class="bs-sample" data-s="${id}">9:25</span>
+    <span class="bs-name">${name}</span>
+  </button>`).join('');
+$$('[data-barstyle]').forEach((b) => b.addEventListener('click', () => {
+  api.setFeatures({ barStyle: b.dataset.barstyle });
+  saved();
+}));
+
 // ---- feature switches ----
 function showFeatures(f) {
   features = f;
   $$('.th-card').forEach((c) => c.setAttribute('aria-checked', String(c.dataset.theme === (f.theme || 'original'))));
+  $$('[data-barstyle]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.barstyle === (f.barStyle || 'dot'))));
   $$('[data-feature]').forEach((el) => { el.checked = !!f[el.dataset.feature]; });
   // child settings show only while every switch they depend on is on ("!key": while it is off)
   $$('[data-needs]').forEach((el) => el.classList.toggle('off', !el.dataset.needs.split(' ').every((k) => (k[0] === '!' ? !f[k.slice(1)] : f[k]))));

@@ -288,13 +288,104 @@ body[data-theme="fadaa"] .c-time,
 body[data-theme="fadaa"] .i-wx .i-strong,
 body[data-theme="fadaa"] .in-tile b,
 body[data-theme="fadaa"] .td-count {
-  font-family: "Doto", ui-monospace, monospace;
-  font-variation-settings: "ROND" 100, "wght" 800;
+  font-family: var(--bar-face, "Doto", ui-monospace, monospace);
+  font-variation-settings: var(--bar-axes, "ROND" 100, "wght" 800);
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  letter-spacing: .02em;
-  color: #E0F7FA;
-  text-shadow: 0 0 12px rgba(56, 189, 248, .65);
+  font-weight: var(--bar-weight, 800);
+  letter-spacing: var(--bar-track, .02em);
+  color: var(--bar-ink, #E0F7FA);
+  text-shadow: var(--bar-glow, 0 0 12px rgba(56, 189, 248, .65));
+}
+
+/* ---- the seven read-out styles ----
+ * Settings > Island > Style. Every style is the same seven values, so a new one is a block of
+ * variables and never a new selector list: the list above is the only place that knows which
+ * elements are read-outs. Each is drawn from the two things فضاء is made of, the sky and the
+ * brass instrument, and each changes the letterform or the material, not just the hue.
+ * data-bar is set by renderer.js from the barStyle feature; "dot" is the default and needs no
+ * block of its own because the fallbacks above are its values. */
+
+/* نحاس — the instrument: warm metal, the numerals struck into it */
+body[data-bar="brass"][data-theme="fadaa"] {
+  --bar-face: "Thmanyah", system-ui, sans-serif;
+  --bar-axes: normal;
+  --bar-weight: 700;
+  --bar-track: .01em;
+  --bar-ink: #F0C879;
+  --bar-glow: 0 1px 0 rgba(0, 0, 0, .55), 0 0 14px rgba(229, 169, 60, .4);
+}
+
+/* مدار — the sky: thin, wide, a cold halo around it */
+body[data-bar="orbit"][data-theme="fadaa"] {
+  --bar-face: "Thmanyah", system-ui, sans-serif;
+  --bar-axes: normal;
+  --bar-weight: 300;
+  --bar-track: .16em;
+  --bar-ink: #DCF2FF;
+  --bar-glow: 0 0 18px rgba(125, 211, 252, .55);
+}
+
+/* نقش — engraved: heavy, cut into the surface, no light of its own */
+body[data-bar="relief"][data-theme="fadaa"] {
+  --bar-face: "Thmanyah", system-ui, sans-serif;
+  --bar-axes: normal;
+  --bar-weight: 900;
+  --bar-track: -.01em;
+  --bar-ink: #AFC3D4;
+  --bar-glow: 0 -1px 0 rgba(0, 0, 0, .75), 0 1px 0 rgba(255, 255, 255, .14);
+}
+
+/* جمر — ember: the glow carries it, the ink is almost white-hot */
+body[data-bar="ember"][data-theme="fadaa"] {
+  --bar-face: "Doto", ui-monospace, monospace;
+  --bar-axes: "ROND" 0, "wght" 700;
+  --bar-weight: 700;
+  --bar-track: .04em;
+  --bar-ink: #FFE2B8;
+  --bar-glow: 0 0 10px rgba(255, 149, 61, .85), 0 0 26px rgba(255, 92, 0, .45);
+}
+
+/* صقيع — frost: crisp, no bloom at all, the sharpest of the seven */
+body[data-bar="frost"][data-theme="fadaa"] {
+  --bar-face: "Thmanyah", system-ui, sans-serif;
+  --bar-axes: normal;
+  --bar-weight: 600;
+  --bar-track: .03em;
+  --bar-ink: #FFFFFF;
+  --bar-glow: none;
+}
+
+/* هدوء — quiet: the bar steps back; nothing competes with what is on screen */
+body[data-bar="quiet"][data-theme="fadaa"] {
+  --bar-face: "Thmanyah", system-ui, sans-serif;
+  --bar-axes: normal;
+  --bar-weight: 500;
+  --bar-track: .02em;
+  --bar-ink: rgba(226, 238, 248, .62);
+  --bar-glow: none;
+}
+
+/* ذهب — gilt: the glyphs are the metal, not lit by it. Needs the two extra properties, so it
+   is the one style with a rule of its own as well as its variables. */
+body[data-bar="gilt"][data-theme="fadaa"] {
+  --bar-face: "Thmanyah", system-ui, sans-serif;
+  --bar-axes: normal;
+  --bar-weight: 800;
+  --bar-track: .01em;
+  --bar-glow: none;
+}
+body[data-bar="gilt"][data-theme="fadaa"] #i-time,
+body[data-bar="gilt"][data-theme="fadaa"] #i-date,
+body[data-bar="gilt"][data-theme="fadaa"] #i-cpu,
+body[data-bar="gilt"][data-theme="fadaa"] #i-ram,
+body[data-bar="gilt"][data-theme="fadaa"] #i-pr-time,
+body[data-bar="gilt"][data-theme="fadaa"] #i-pr-left,
+body[data-bar="gilt"][data-theme="fadaa"] #i-rmd-left,
+body[data-bar="gilt"][data-theme="fadaa"] .i-wx .i-strong {
+  background: linear-gradient(177deg, #FFF0C4 6%, #E5A93C 42%, #9C6B1E 72%, #F4D99A 96%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 /* ---- Najm ---- */

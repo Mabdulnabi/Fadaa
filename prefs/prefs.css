@@ -271,3 +271,28 @@ body.searching .chip.miss { display: none !important; }
 .th-meta b { font-size: 13px; font-weight: 600; color: #fff; }
 .th-meta small { flex-basis: 100%; order: 3; font-size: 11.5px; color: var(--text-3); }
 .th-meta em { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: rgba(48, 209, 88, .16); color: #4ade80; }
+
+/* ---------- the bar's read-out style: each card draws the sample in its own style ---------- */
+.row.col { flex-direction: column; align-items: stretch; gap: 11px; }
+.bar-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 9px; }
+.bs-card {
+  display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 8px 9px;
+  border: 0; border-radius: 12px; cursor: pointer; text-align: center;
+  background: #0B1017; box-shadow: inset 0 0 0 1px var(--stroke);
+  transition: box-shadow .18s, transform .18s, background .18s;
+}
+.bs-card:hover { background: #0F1621; transform: translateY(-2px); }
+.bs-card[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent), 0 8px 24px -10px rgba(111, 140, 255, .55); }
+.bs-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bs-sample { font-size: 19px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+/* The eight previews, the same seven values each style sets on the bar itself. Written out here
+   rather than inlined on the element: this page is style-src 'self'. */
+.bs-sample[data-s="dot"]    { font-family: "Doto", ui-monospace, monospace; font-variation-settings: "ROND" 100, "wght" 800; font-weight: 800; color: #E0F7FA; text-shadow: 0 0 12px rgba(56, 189, 248, .65); }
+.bs-sample[data-s="brass"]  { font-weight: 700; color: #F0C879; text-shadow: 0 1px 0 rgba(0, 0, 0, .55), 0 0 14px rgba(229, 169, 60, .4); }
+.bs-sample[data-s="orbit"]  { font-weight: 300; letter-spacing: .16em; color: #DCF2FF; text-shadow: 0 0 18px rgba(125, 211, 252, .55); }
+.bs-sample[data-s="relief"] { font-weight: 900; color: #AFC3D4; text-shadow: 0 -1px 0 rgba(0, 0, 0, .75), 0 1px 0 rgba(255, 255, 255, .14); }
+.bs-sample[data-s="ember"]  { font-family: "Doto", ui-monospace, monospace; font-variation-settings: "ROND" 0, "wght" 700; font-weight: 700; color: #FFE2B8; text-shadow: 0 0 10px rgba(255, 149, 61, .85), 0 0 26px rgba(255, 92, 0, .45); }
+.bs-sample[data-s="frost"]  { font-weight: 600; letter-spacing: .03em; color: #fff; }
+.bs-sample[data-s="gilt"]   { font-weight: 800; background: linear-gradient(177deg, #FFF0C4 6%, #E5A93C 42%, #9C6B1E 72%, #F4D99A 96%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.bs-sample[data-s="quiet"]  { font-weight: 500; color: rgba(226, 238, 248, .62); }
+.bs-name { font-size: 11px; font-weight: 550; color: var(--text-2); }

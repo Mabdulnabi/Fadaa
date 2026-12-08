@@ -20,6 +20,9 @@ pub fn defaults() -> Map<String, Value> {
         ("slidePrayer", json!(true)),
         // the collapsed bar: wide enough for a slot at each end (the default), or 1.7's narrow pill
         ("barWide", json!(true)),
+        // Settings > Island > Style: which of the seven read-out styles the bar wears
+        // (miqat/fadaa.css). "dot" is the dot-matrix panel فضاء started with.
+        ("barStyle", json!("dot")),
         ("slideNet", json!(false)), // (1.8.7) ↓ ↑ and the ping on the closed island
         // live activities
         ("mediaPill", json!(true)),
