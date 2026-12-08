@@ -19,6 +19,9 @@
 /* Settings › Island › Collapsed › Wide bar, off: 1.7's narrow pill. renderer.js centres the
    bar on a width it keeps in its own table, so it has the same two numbers. */
 body.bar-compact #island:not(.vertical).idle { --w: 236px; }
+/* In the narrow bar the prayer slide's crescent lands under Najm. The name and the time say
+   everything the crescent does, so it is the thing to drop when the room runs out. */
+body.bar-compact #island:not(.vertical).idle .pr-slide .i-moon { display: none; }
 #island.compact { --w: 380px; --h: 32px; --r: 16px; }
 
 /* Qur'anic text is always the KFGQPC face, wherever it appears */
