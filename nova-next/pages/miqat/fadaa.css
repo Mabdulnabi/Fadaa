@@ -162,31 +162,38 @@ body[data-theme="fadaa"] #island:not(.vertical) .fd-sky { display: block; }
   filter: drop-shadow(0 0 6px rgba(140, 200, 255, .5));
 }
 .fd-sat  { margin-top: -2px; width: 18px; height: 18px; background-image: url("sky/satellite.svg");
-           animation: fd-pass-r 46s linear infinite 5s, fd-glint 46s ease-in-out infinite 5s; }
+           animation: fd-pass-r 160s linear infinite, fd-glint 160s ease-in-out infinite; }
 .fd-ship { margin-top: 1px;  width: 20px; height: 20px; background-image: url("sky/shuttle.svg");
-           animation: fd-pass-l 67s linear infinite 22s, fd-fade 67s ease-in-out infinite 22s; }
+           animation: fd-pass-l 160s linear infinite 40s, fd-fade 160s ease-in-out infinite 40s; }
 .fd-iss  { margin-top: -1px; width: 21px; height: 21px; background-image: url("sky/station.svg");
-           animation: fd-pass-r 89s linear infinite 48s, fd-fade 89s ease-in-out infinite 48s; }
+           animation: fd-pass-r 160s linear infinite 80s, fd-fade 160s ease-in-out infinite 80s; }
 .fd-eva  { margin-top: 2px;  width: 19px; height: 19px; background-image: url("sky/astronaut.svg");
-           animation: fd-pass-r 113s linear infinite 77s, fd-fade 113s ease-in-out infinite 77s,
+           animation: fd-pass-r 160s linear infinite 120s, fd-fade 160s ease-in-out infinite 120s,
                       fd-tumble 19s linear infinite; }
 
-/* left to right, and right to left for the one going the other way */
-@keyframes fd-pass-r { from { left: -28px; } to { left: 104%; } }
-@keyframes fd-pass-l { from { left: 104%; } to { left: -28px; } }
-/* on screen for the middle third of the period, so there are real gaps between sightings */
+/* The four share one 160s cycle and take a quarter of it each, 40 seconds apart, so the sky holds
+ * exactly one of them at a time and never a crowd. Each crosses during the first fifth of its
+ * quarter and waits off-screen for the rest. */
+@keyframes fd-pass-r {
+  0%        { left: -28px; }
+  20%, 100% { left: 104%; }
+}
+@keyframes fd-pass-l {
+  0%        { left: 104%; }
+  20%, 100% { left: -28px; }
+}
 @keyframes fd-fade {
-  0%, 34%   { opacity: 0; }
-  40%, 60%  { opacity: .62; }
-  66%, 100% { opacity: 0; }
+  0%        { opacity: 0; }
+  3%, 17%   { opacity: .62; }
+  20%, 100% { opacity: 0; }
 }
 /* the satellite also flares once as its panels catch the sun */
 @keyframes fd-glint {
-  0%, 30%  { opacity: 0; }
-  38%      { opacity: .5; }
-  50%      { opacity: .95; }
-  62%      { opacity: .5; }
-  70%,100% { opacity: 0; }
+  0%       { opacity: 0; }
+  3%       { opacity: .5; }
+  10%      { opacity: .95; }
+  17%      { opacity: .5; }
+  20%,100% { opacity: 0; }
 }
 /* an untethered astronaut is not stable: a slow tumble sells the weightlessness */
 @keyframes fd-tumble { from { rotate: 0deg; } to { rotate: 360deg; } }

@@ -63,6 +63,12 @@ const PATCHES: &[(&str, &str, &str)] = &[
     ("views/prayer.js", "      $('#pr-next-name').textContent = NAMES[next.key];", "      $('#pr-next-name').textContent = WIDE[next.key];"),
     ("views/prayer.js", "      $('#i-pr-name').textContent = NAMES[next.key];", "      $('#i-pr-name').textContent = WIDE[next.key];"),
     ("views/prayer.js", "      $('#v-pr-name').textContent = NAMES[next.key];", "      $('#v-pr-name').textContent = WIDE[next.key];"),
+    // the idle bar is 380 wide in miqat.css, not 1.7's 236. This table is what positionIsland
+    // centres on, so leaving it at 236 put the bar 72px right of its anchor while idle and made
+    // every expansion look like it grew leftwards as it snapped back to centre.
+    ("renderer.js", "  idle: [236, 32], compact: [300, 32], toast: [340, 34], peek: [400, 78], expanded: [548, 232],
+", "  idle: [380, 32], compact: [300, 32], toast: [340, 34], peek: [400, 78], expanded: [548, 232],
+"),
     // our eyes and our character, in place of Nova's
     ("index.html", "  <script src=\"views/nova.js\"></script>\n", "  <script src=\"miqat/eyes.js\"></script>\n"),
     ("index.html", "  <script src=\"views/scene.js\"></script>\n", "  <script src=\"miqat/character.js\"></script>\n"),
