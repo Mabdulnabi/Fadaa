@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "id": "tasks",
+    "name": "Tasks",
+    "kind": "tasks",
+    "version": "1.0.0",
+    "description": "A to-do list on the island: due times, reminders and priority tags",
+    "settings": []
+  },
+  "sig": "hajGd7qd8kSwJHuKpZaB4lh6oJXbq2r5ZEukJxhuq/oqpEvQlUlEk2tWuYFFPFqFwtxpq3f/WbYpIhF0dTW/DQ=="
+}

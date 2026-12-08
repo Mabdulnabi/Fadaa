@@ -1,0 +1,198 @@
+//! A namespaced store and a cached fetch: the two channels a feature or a plugin needs, so that
+//! neither ever has to add Rust of its own.
+//!
+//! The point is that `store-get` / `store-set` / `fetch-cache` are *generic*. A feature keeps its
+//! logic in its page and its data here, under a namespace of its own; it never gets a channel
+//! shaped like itself, so adding the next one costs nothing on this side.
+//!
+//! Everything is per-namespace on purpose. A namespace reaches its own folder and nothing else:
+//!
+//!   <data>/ns/<ns>/<key>.json      what store-get and store-set read and write
+//!   <data>/cache/<ns>/<hash>       what fetch-cache keeps, as downloaded
+//!
+//! Names are checked, not trusted: a namespace or a key that is not plain lowercase letters,
+//! digits and dashes is refused, so nothing can walk out of its folder with `..` or a drive
+//! letter. And a fetch only reaches a host on ALLOWED.
+use std::{cell::RefCell, fs, io::Read, path::PathBuf, rc::Rc};
+
+use nova_core::{http, settings::Store};
+use serde_json::{json, Value};
+
+use crate::App;
+
+/// Hosts a cached fetch may reach. Kept here, in the app, rather than taken from the caller: a
+/// page asking for a URL must not be able to widen its own reach. Plugins will declare theirs in
+/// a manifest, and that list will be checked against this one.
+const ALLOWED: &[&str] = &["raw.githubusercontent.com"];
+
+const MAX_BYTES: usize = 8 * 1024 * 1024;
+const TIMEOUT_MS: i32 = 20_000;
+
+/// A namespace or key as a folder name, or None when it isn't one we're willing to write.
+fn safe(name: &str) -> Option<String> {
+    let ok = !name.is_empty()
+        && name.len() <= 40
+        && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+    ok.then(|| name.to_string())
+}
+
+/// The folder `<data>/<kind>/<ns>`, or None for a namespace we refuse.
+fn folder(store: &Store, kind: &str, ns: &str) -> Option<PathBuf> {
+    Some(store.file(kind).join(safe(ns)?))
+}
+
+/// What `<ns>` saved under `<key>`, or null when there is nothing (or it is not JSON).
+pub fn get(store: &Store, ns: &str, key: &str) -> Value {
+    let (Some(dir), Some(key)) = (folder(store, "ns", ns), safe(key)) else {
+        return Value::Null;
+    };
+    Store::new(dir).load(&format!("{key}.json")).unwrap_or(Value::Null)
+}
+
+/// Saves `value` for `<ns>` under `<key>`. False when the names are refused or the write failed.
+pub fn set(store: &Store, ns: &str, key: &str, value: &Value) -> bool {
+    let (Some(dir), Some(key)) = (folder(store, "ns", ns), safe(key)) else {
+        return false;
+    };
+    Store::new(dir).save(&format!("{key}.json"), value).is_ok()
+}
+
+/// FNV-1a, enough to name a cache file after its URL.
+fn hash(s: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in s.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x1000_0000_01b3);
+    }
+    format!("{h:016x}")
+}
+
+/// The host of an https URL, or None when it isn't one.
+fn host_of(url: &str) -> Option<&str> {
+    let rest = url.strip_prefix("https://")?;
+    let host = rest.split(['/', '?', '#']).next()?;
+    (!host.is_empty() && !host.contains('@')).then_some(host)
+}
+
+/// Brotli, with a cap on what it is allowed to turn into: a small file may claim to be a huge
+/// one, and we are inflating something we downloaded.
+fn inflate(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    brotli::Decompressor::new(bytes, 4096)
+        .take(MAX_BYTES as u64 + 1)
+        .read_to_end(&mut out)
+        .map_err(|_| "not-brotli".to_string())?;
+    if out.len() > MAX_BYTES {
+        return Err("too-big".to_string());
+    }
+    Ok(out)
+}
+
+/// `url` as text, from `<ns>`'s cache or from the network and then into it. Blocking: call it
+/// from a worker thread.
+///
+/// `opts.inflate == "br"` means the file is Brotli: it is kept compressed in the cache and
+/// inflated on the way out, which is the point — a Mushaf page is 33 KB that way and 185 KB not,
+/// and a whole mus̱ẖaf on disk is about 20 MB instead of 112.
+///
+/// Answers `{ text }`, or `{ error }` with one of: "bad-name", "bad-url", "host-not-allowed",
+/// "too-big", "not-brotli", "not-text", "http <status>", or whatever the request itself said.
+pub fn fetch_cache(store_dir: PathBuf, ns: &str, url: &str, opts: &Value) -> Value {
+    let Some(ns) = safe(ns) else {
+        return json!({ "error": "bad-name" });
+    };
+    let Some(host) = host_of(url) else {
+        return json!({ "error": "bad-url" });
+    };
+    if !ALLOWED.contains(&host) {
+        return json!({ "error": "host-not-allowed" });
+    }
+    let br = opts.get("inflate").and_then(Value::as_str) == Some("br");
+    let dir = store_dir.join("cache").join(&ns);
+    let file = dir.join(hash(url));
+
+    let (bytes, cached) = match fs::read(&file) {
+        Ok(b) => (b, true),
+        Err(_) => {
+            let r = match http::get(url, TIMEOUT_MS) {
+                Ok(r) => r,
+                Err(e) => return json!({ "error": e }),
+            };
+            if !r.ok() {
+                return json!({ "error": format!("http {}", r.status) });
+            }
+            if r.body.len() > MAX_BYTES {
+                return json!({ "error": "too-big" });
+            }
+            // kept as it came down, so a compressed file stays compressed on disk
+            if fs::create_dir_all(&dir).is_ok() {
+                let _ = fs::write(&file, &r.body);
+            }
+            (r.body, false)
+        }
+    };
+
+    let bytes = if br {
+        match inflate(&bytes) {
+            Ok(b) => b,
+            // a cached file that won't inflate is a cached file worth losing
+            Err(e) => {
+                let _ = fs::remove_file(&file);
+                return json!({ "error": e });
+            }
+        }
+    } else {
+        bytes
+    };
+    match String::from_utf8(bytes) {
+        Ok(text) => json!({ "text": text, "cached": cached }),
+        Err(_) => json!({ "error": "not-text" }),
+    }
+}
+
+/// How much of the Mushaf (or anything else) a namespace is keeping, for Settings.
+pub fn cache_info(store_dir: PathBuf, ns: &str) -> Value {
+    let Some(ns) = safe(ns) else {
+        return json!({ "files": 0, "bytes": 0 });
+    };
+    let dir = store_dir.join("cache").join(&ns);
+    let (mut files, mut bytes) = (0u64, 0u64);
+    if let Ok(entries) = fs::read_dir(&dir) {
+        for e in entries.flatten() {
+            if let Ok(m) = e.metadata() {
+                if m.is_file() {
+                    files += 1;
+                    bytes += m.len();
+                }
+            }
+        }
+    }
+    json!({ "files": files, "bytes": bytes })
+}
+
+/// Empties a namespace's cache. Its stored JSON is left alone: that is the user's own data.
+pub fn cache_clear(store_dir: PathBuf, ns: &str) -> Value {
+    let Some(ns) = safe(ns) else {
+        return json!(false);
+    };
+    let dir = store_dir.join("cache").join(&ns);
+    json!(!dir.exists() || fs::remove_dir_all(&dir).is_ok())
+}
+
+/// The channels that answer straight away. `fetch-cache` is not here: it goes to a worker thread
+/// in the router, because it may touch the network.
+pub fn channel(a: &Rc<RefCell<App>>, channel: &str, args: &[Value]) -> Option<Value> {
+    let s = |i: usize| args.get(i).and_then(Value::as_str).unwrap_or("").to_string();
+    let v = match channel {
+        "store-get" => {
+            let app = a.borrow();
+            get(&app.core.store, &s(0), &s(1))
+        }
+        "store-set" => {
+            let app = a.borrow();
+            json!(set(&app.core.store, &s(0), &s(1), args.get(2).unwrap_or(&Value::Null)))
+        }
+        _ => return None,
+    };
+    Some(v)
+}

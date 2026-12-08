@@ -1,0 +1,37 @@
+/* ثمانية Thmanyah Sans — the app's face, in every weight it ships.
+ *
+ * Linked by index.html (the island) and prefs/index.html (Settings), because a font declared in
+ * one window is not available in the other. It overrides --font rather than --th-font, so it is
+ * the face under every theme and not just ours.
+ *
+ * woff2 and not otf: the same outlines at roughly a third of the bytes, and the only consumer is
+ * a WebView. The five files together are about the size of one of the otfs.
+ *
+ * The package these came from carries no licence file. Thmanyah publish the family for free use,
+ * but the terms should be dropped in beside these files the way fonts/KFGQPC-LICENSE.txt is, so
+ * what we are allowed to redistribute is written down rather than assumed.
+ */
+@font-face { font-family: "Thmanyah"; src: url("../fonts/thmanyahsans-Light.woff2")   format("woff2"); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: "Thmanyah"; src: url("../fonts/thmanyahsans-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Thmanyah"; src: url("../fonts/thmanyahsans-Medium.woff2")  format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Thmanyah"; src: url("../fonts/thmanyahsans-Bold.woff2")    format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Thmanyah"; src: url("../fonts/thmanyahsans-Black.woff2")   format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
+
+/* Thmanyah first for Arabic and Latin both, Cairo behind it, then the system faces. The Qur'an
+   keeps its own face wherever it appears (miqat.css), which this must never reach. */
+:root, body {
+  --font: "Thmanyah", "Cairo", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+/* Doto — the read-out face. A variable font with two axes: ROND rounds the dots off (0 is a
+   sharp cube, 100 a circle) and wght fills them in. This is the Latin subset Google serves,
+   6 KB against 457 KB for the full variable TTF, and it carries the digits, the day and month
+   names, PM, CPU, RAM and the percent sign — everything the read-out ever shows.
+   SIL Open Font License 1.1: fonts/Doto-OFL.txt. */
+@font-face {
+  font-family: "Doto";
+  src: url("../fonts/Doto.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}

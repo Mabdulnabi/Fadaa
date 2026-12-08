@@ -1,0 +1,15 @@
+{
+  "plugins": [
+    {
+      "id": "quran-radio",
+      "price": "free",
+      "name": "Quran Radio",
+      "description": "Live Qur'an radio on the island: Cairo, Saudi and 170+ reciters",
+      "version": "1.0.0",
+      "size": 297460,
+      "sha256": "53485f9f446bc579e6a626cd4e40fc8b4175b57f82f8d09e6cc1b565d8367241",
+      "url": "https://github.com/NOVA-TECH-KIT/nova-island-plugins/releases/download/quran-radio-1.0.0/quran-radio-1.0.0.nvp"
+    }
+  ],
+  "sig": "hZWWtZy8RO65iwLP5pD2C+yusnrT0yG6SHSIZEFZT5CA6P5JjUp5FlMS5JDXqOJUjijpKr53VXynm9YE+SoYDQ=="
+}

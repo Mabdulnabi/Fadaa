@@ -1,0 +1,404 @@
+/* The face, in both windows: fadaa.css is already linked by the island and by Settings,
+   so importing from here reaches both and saves patching either head. @import must come
+   before every rule, which is why it sits above this file's own banner. */
+@import url("fonts.css");
+
+/* فضاء — Fadaa's two themes, and the only moving ones in the app.
+ *
+ * themes.css says a theme is "colors and one still decoration: nothing in it moves". These two
+ * break that on purpose, so they live here and not there: Fadaa is the product's own identity and
+ * Liquid is a faithful copy of one, and both are about motion. Everything that loops is a CSS
+ * animation on a compositor property (transform / opacity / background-position), and every one of
+ * them stops under body.no-anim, which is what the battery saver and the performance switch set.
+ *
+ * Loaded by index.html (the island) and prefs/index.html (the gallery swatches).
+ */
+
+/* ===================================================================== */
+/* فضاء — a dark sky with traffic in it                                   */
+/* ===================================================================== */
+/* The notch reads as a dark celestial body with a thin luminous ring turning round it. That ring
+ * is the whole identity, so it is the only thing on this theme that is allowed to be loud: the
+ * shell is smoked obsidian that blends into the bezel, the sky behind it barely moves, and Najm
+ * is the one point of warm light. */
+@property --fd-ang { syntax: "<angle>"; inherits: false; initial-value: 115deg; }
+
+[data-theme="fadaa"] {
+  --fd-void:   #090A0F;  /* Void Obsidian   — the shell */
+  --fd-slate:  #141722;  /* Capsule Slate   — cards and inner surfaces */
+  --fd-gold:   #E5A93C;  /* Starlight Gold  — Najm, and anything warm */
+  --fd-cyan:   #38BDF8;  /* Orbital Cyan    — the ring, focus, telemetry */
+  --fd-indigo: #6366F1;  /* Nebula Indigo   — only ever between the other two */
+  --fd-white:  #F8FAFC;  /* Starlight White — type and 1.5px strokes */
+
+  /* solid, not glass. Space does not show the desktop through it, and a solid theme skips the
+     screen capture altogether, so the sky below costs less than the glass it replaces. */
+  --th-bg:
+    radial-gradient(130% 210% at 50% 150%, #111a33, transparent 62%),
+    radial-gradient(70% 150% at 86% -45%, rgba(99, 102, 241, .11), transparent 62%),
+    #05070e;
+  --th-line: rgba(248, 250, 252, .07); --th-line-w: 1px;   /* a dark rim: the sky is the subject */
+  --th-text: #F8FAFC; --th-soft: rgba(248, 250, 252, .6); --th-hi: #E5A93C;
+  --th-solid: linear-gradient(180deg, #121521, #090A0F);
+  --th-font: "Thmanyah", "IBM Plex Sans Arabic", "Cairo", "Inter", "Segoe UI", sans-serif;
+  --th-prev: #0b0d14;
+}
+/* the inner surfaces of the expanded tabs */
+body[data-theme="fadaa"] {
+  --card: rgba(20, 23, 34, .92);
+  --card-stroke: rgba(248, 250, 252, .08);
+  --fill-1: rgba(248, 250, 252, .06);
+  --fill-2: rgba(248, 250, 252, .11);
+  --text-3: rgba(248, 250, 252, .42);
+  --accent-rgb: 56, 189, 248;
+}
+
+/* ---- the edge ---- */
+/* There was a lit cyan-to-gold ring here. It read as neon trim and it fought the sky for
+ * attention — and the sky is the subject. What is left is a hairline the colour of starlight at
+ * 7%, and the body sits on its own shadow. */
+body[data-theme="fadaa"] .clip {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px -10px rgba(0, 0, 0, .75);
+}
+body[data-theme="fadaa"] .sheen { background: linear-gradient(180deg, rgba(248, 250, 252, .05), transparent 40%); }
+
+/* ---- the sky, barely ---- */
+/* Two fields at two speeds; the depth is the parallax, not the number of stars. Each tile walks
+ * exactly its own width, so the loop has no seam. Kept faint: the ring is the signature, and two
+ * loud things would cancel each other out. */
+body[data-theme="fadaa"] .tint { position: absolute; overflow: hidden; }
+body[data-theme="fadaa"] .tint::before,
+body[data-theme="fadaa"] .tint::after {
+  content: ""; position: absolute; inset: -40% 0; pointer-events: none;
+  background-repeat: repeat; width: 200%;
+}
+body[data-theme="fadaa"] .tint::before {
+  background-size: 220px 100%;
+  background-image:
+    radial-gradient(1px 1px at 12px 22%, rgba(248, 250, 252, .42), transparent),
+    radial-gradient(1px 1px at 58px 68%, rgba(248, 250, 252, .30), transparent),
+    radial-gradient(1px 1px at 96px 34%, rgba(248, 250, 252, .38), transparent),
+    radial-gradient(1px 1px at 131px 80%, rgba(248, 250, 252, .26), transparent),
+    radial-gradient(1px 1px at 168px 18%, rgba(248, 250, 252, .36), transparent),
+    radial-gradient(1px 1px at 199px 58%, rgba(248, 250, 252, .28), transparent);
+  animation: fd-drift 190s linear infinite;
+}
+body[data-theme="fadaa"] .tint::after {
+  background-size: 340px 100%;
+  background-image:
+    radial-gradient(1.5px 1.5px at 40px 30%, rgba(248, 250, 252, .80), transparent),
+    radial-gradient(1.2px 1.2px at 152px 74%, rgba(248, 250, 252, .62), transparent),
+    radial-gradient(1.6px 1.6px at 243px 24%, rgba(229, 169, 60, .60), transparent),
+    radial-gradient(1.2px 1.2px at 311px 62%, rgba(99, 102, 241, .62), transparent);
+  animation: fd-drift 95s linear infinite;
+}
+@keyframes fd-drift { to { transform: translateX(-50%); } }
+
+/* ---- one shooting star, rarely ---- */
+/* Restraint: a single streak, under a second of a 26s cycle. More than one and the bezel becomes
+ * a screensaver. */
+body[data-theme="fadaa"] #island:not(.vertical).idle .clip::before {
+  content: ""; position: absolute; z-index: 2; pointer-events: none;
+  top: 7px; left: -60px; width: 46px; height: 1px; border-radius: 1px;
+  background: linear-gradient(90deg, transparent, rgba(224, 247, 250, .9) 70%, #fff);
+  opacity: 0;
+  animation: fd-shoot 26s linear infinite;
+}
+@keyframes fd-shoot {
+  0%, 95%  { opacity: 0; transform: translate(0, 0); }
+  96.5%    { opacity: .9; }
+  100%     { opacity: 0; transform: translate(460px, 14px); }
+}
+
+
+/* ---- things that pass ---- */
+/* A sky is not a backdrop: it has traffic. Three meteors on long dead cycles, one satellite
+ * crossing steadily with a glint as it turns, and a craft that comes by about once a minute and
+ * a half. Each one is a single element moving on transform and opacity, and nothing here runs a
+ * line of JavaScript — the whole sky is five elements and a handful of keyframes.
+ * Positions are percentages, so the same sky works at 32px tall and at 232px. */
+.fd-sky { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; display: none; }
+body[data-theme="fadaa"] #island:not(.vertical) .fd-sky { display: block; }
+.fd-sky > i { position: absolute; opacity: 0; }
+
+/* شهب — a streak with the bright head at the leading end. Six of them on staggered,
+ * mutually prime periods, so the sky never repeats a pattern you can learn. */
+.fd-met {
+  width: 34px; height: 1px; border-radius: 1px;
+  background: linear-gradient(90deg, transparent, rgba(224, 247, 250, .25) 55%, #fff);
+  box-shadow: 0 0 6px rgba(160, 220, 255, .45);
+}
+.fd-met.b, .fd-met.e { width: 26px; }
+.fd-met.c, .fd-met.f { width: 44px; }
+.fd-met.a { top: 20%; animation: fd-met-a 11s linear infinite; }
+.fd-met.b { top: 54%; animation: fd-met-b 17s linear infinite 4s; }
+.fd-met.c { top: 76%; animation: fd-met-c 23s linear infinite 9s; }
+.fd-met.d { top: 36%; animation: fd-met-a 13s linear infinite 6s; }
+.fd-met.e { top: 12%; animation: fd-met-b 19s linear infinite 13s; }
+.fd-met.f { top: 66%; animation: fd-met-c 29s linear infinite 2s; }
+@keyframes fd-met-a {
+  0%, 88%  { opacity: 0; transform: translate(-50px, -14px) rotate(17deg); }
+  90%      { opacity: 1; }
+  100%     { opacity: 0; transform: translate(640px, 182px) rotate(17deg); }
+}
+@keyframes fd-met-b {
+  0%, 90%  { opacity: 0; transform: translate(640px, -10px) rotate(160deg); }
+  92%      { opacity: .9; }
+  100%     { opacity: 0; transform: translate(-60px, 96px) rotate(160deg); }
+}
+@keyframes fd-met-c {
+  0%, 91%  { opacity: 0; transform: translate(-40px, 30px) rotate(9deg); }
+  93%      { opacity: .75; }
+  100%     { opacity: 0; transform: translate(620px, 128px) rotate(9deg); }
+}
+
+/* المرور — the traffic. These four are drawn line art (sky/*.svg), not shapes built out of
+ * gradients here: a satellite reads as a satellite at 18px only if someone drew its panels.
+ * Each crosses on its own long period with a long dead stretch, so one passes every so often
+ * rather than a parade. They never overlap Najm: the bar is wide and they travel edge to edge. */
+.fd-sky > i.fd-obj {
+  top: 50%; transform: translateY(-50%);
+  background-repeat: no-repeat; background-position: center; background-size: contain;
+  filter: drop-shadow(0 0 6px rgba(140, 200, 255, .5));
+}
+.fd-sat  { margin-top: -2px; width: 18px; height: 18px; background-image: url("sky/satellite.svg");
+           animation: fd-pass-r 46s linear infinite 5s, fd-glint 46s ease-in-out infinite 5s; }
+.fd-ship { margin-top: 1px;  width: 20px; height: 20px; background-image: url("sky/shuttle.svg");
+           animation: fd-pass-l 67s linear infinite 22s, fd-fade 67s ease-in-out infinite 22s; }
+.fd-iss  { margin-top: -1px; width: 21px; height: 21px; background-image: url("sky/station.svg");
+           animation: fd-pass-r 89s linear infinite 48s, fd-fade 89s ease-in-out infinite 48s; }
+.fd-eva  { margin-top: 2px;  width: 19px; height: 19px; background-image: url("sky/astronaut.svg");
+           animation: fd-pass-r 113s linear infinite 77s, fd-fade 113s ease-in-out infinite 77s,
+                      fd-tumble 19s linear infinite; }
+
+/* left to right, and right to left for the one going the other way */
+@keyframes fd-pass-r { from { left: -28px; } to { left: 104%; } }
+@keyframes fd-pass-l { from { left: 104%; } to { left: -28px; } }
+/* on screen for the middle third of the period, so there are real gaps between sightings */
+@keyframes fd-fade {
+  0%, 34%   { opacity: 0; }
+  40%, 60%  { opacity: .62; }
+  66%, 100% { opacity: 0; }
+}
+/* the satellite also flares once as its panels catch the sun */
+@keyframes fd-glint {
+  0%, 30%  { opacity: 0; }
+  38%      { opacity: .5; }
+  50%      { opacity: .95; }
+  62%      { opacity: .5; }
+  70%,100% { opacity: 0; }
+}
+/* an untethered astronaut is not stable: a slow tumble sells the weightlessness */
+@keyframes fd-tumble { from { rotate: 0deg; } to { rotate: 360deg; } }
+
+/* ---- the LED read-out ---- */
+/* The clock and the telemetry are a dot-matrix panel, not text in a display face: a dot grid is
+ * clipped to the glyphs, so the numerals are made of the same micro-cubes whatever font the
+ * system actually has. No font file to ship, and it reads at 13px because the dot pitch is
+ * tuned to the stroke rather than to the point size. */
+/* Named one by one, because .i-strong is worn by the prayer's name and the reminder's title as
+ * well as by every number, and Doto has no Arabic. Every number wears it, so a time in one slot
+ * never sits beside a time in another in a different face.
+ *
+ * This replaces a dot grid that was clipped to the glyphs with background-clip. That was a
+ * decent trick, but it perforated whatever face was underneath instead of being a dot face, and
+ * it broke down at the thin parts of a stroke — Doto draws the dots as the letterform.
+ *   ROND 100  round dots; 0 gives sharp cubes, and anything between works
+ *   wght 700  at 13px the lighter grades leave too much air between the dots to read quickly
+ *   tabular-nums keeps a running countdown from shuffling its own width every second */
+body[data-theme="fadaa"] #i-time,
+body[data-theme="fadaa"] #i-date,
+body[data-theme="fadaa"] #i-cpu,
+body[data-theme="fadaa"] #i-ram,
+body[data-theme="fadaa"] #i-rx,
+body[data-theme="fadaa"] #i-tx,
+body[data-theme="fadaa"] #i-pr-time,
+body[data-theme="fadaa"] #i-pr-left,
+body[data-theme="fadaa"] #i-rmd-left,
+body[data-theme="fadaa"] #v-time,
+body[data-theme="fadaa"] #v-cpu,
+body[data-theme="fadaa"] #v-ram,
+body[data-theme="fadaa"] #v-pr-left,
+body[data-theme="fadaa"] #vt-value,
+body[data-theme="fadaa"] #x-clock,
+body[data-theme="fadaa"] .c-time,
+body[data-theme="fadaa"] .i-wx .i-strong,
+body[data-theme="fadaa"] .in-tile b,
+body[data-theme="fadaa"] .td-count {
+  font-family: "Doto", ui-monospace, monospace;
+  font-variation-settings: "ROND" 100, "wght" 800;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: .02em;
+  color: #E0F7FA;
+  text-shadow: 0 0 12px rgba(56, 189, 248, .65);
+}
+
+/* ---- Najm ---- */
+/* The eyes are placed from the centre out, so every state is a transform and a size: the capsules
+ * and the star are the same two elements, and the morph between them is interpolated, not
+ * swapped. At rest Najm watches in Orbital Cyan; working, it is the gold four-pointed star. */
+body[data-theme="fadaa"] .l-eyes .eyes { position: relative; width: 20px; height: 24px; display: block; }
+body[data-theme="fadaa"] .l-eyes .eye {
+  position: absolute; left: 50%; top: 50%;
+  background: var(--fd-cyan);
+  box-shadow: 0 0 10px rgba(56, 189, 248, .45), 0 0 22px rgba(56, 189, 248, .18);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  transition: width .32s var(--spring), height .32s var(--spring),
+              border-radius .32s var(--ease-out), clip-path .32s var(--ease-out),
+              transform .32s var(--spring), background-color .3s ease, box-shadow .3s ease;
+}
+body[data-theme="fadaa"] .l-eyes .eye:first-child { transform: translate(calc(-50% - 6.5px), -50%); }
+body[data-theme="fadaa"] .l-eyes .eye:last-child  { transform: translate(calc(-50% + 6.5px), -50%); }
+
+/* ✦ — the two capsules fold into the four-pointed star, struck from one centre, in brushed gold.
+ * The cursor-follow still applies: it lives on the parent, so the whole star leans the way the
+ * eyes did. */
+body[data-theme="fadaa"] #island.eyes-busy .l-eyes .eye {
+  animation: none;
+  border-radius: 1px;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  box-shadow: 0 0 14px rgba(229, 169, 60, .5), 0 0 32px rgba(229, 169, 60, .2);
+}
+/* The emblem (miqat/najm.svg) is eight facets round an obsidian inset. At 26px none of that
+ * survives, but the thing that makes it read as metal does: one blade catches the light and the
+ * other is turned away from it. So the two blades take the emblem's own two gradients rather
+ * than one flat gold, and the star is beveled at bar size with no extra geometry. */
+/* Light from the top left, as the emblem has it. Each blade runs bright-to-dark along its own
+ * axis, which is what gives four facets out of two elements. The lit blade is lifted on top:
+ * crossed blades share a centre, and whichever paints last owns it — the emblem's own facets sit
+ * beside each other and never have to decide. */
+body[data-theme="fadaa"] #island.eyes-busy .l-eyes .eye:first-child {
+  z-index: 1;
+  background: linear-gradient(180deg, #FCE49E, #E5A93C 46%, #B87D1E);
+}
+body[data-theme="fadaa"] #island.eyes-busy .l-eyes .eye:last-child {
+  background: linear-gradient(90deg, #E5A93C, #C48824 55%, #8A5912);
+}
+/* the emblem's underglow: gold and indigo, off-centre from each other, never concentric */
+body[data-theme="fadaa"] #island.eyes-busy .l-eyes .eyes::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 46px; height: 46px;
+  margin: -23px 0 0 -23px; pointer-events: none; border-radius: 22.5%;
+  background:
+    radial-gradient(circle at 35% 45%, rgba(229, 169, 60, .42), transparent 55%),
+    radial-gradient(circle at 68% 58%, rgba(99, 102, 241, .48), transparent 58%);
+  filter: blur(5px);
+}
+body[data-theme="fadaa"] #island.eyes-busy .l-eyes .eye:first-child { width: 7px; height: 26px; transform: translate(-50%, -50%); }
+body[data-theme="fadaa"] #island.eyes-busy .l-eyes .eye:last-child  { width: 26px; height: 7px; transform: translate(-50%, -50%); }
+body[data-theme="fadaa"] #island.eyes-busy .l-eyes .eyes { animation: fd-pulse 2.4s ease-in-out infinite; }
+@keyframes fd-pulse { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
+/* a prayer or a reminder is the other warm state: gold, and the ring warms with it */
+body[data-theme="fadaa"] #island.eyes-alert .l-eyes .eye {
+  background: var(--fd-gold); box-shadow: 0 0 12px rgba(229, 169, 60, .5);
+}
+body[data-theme="fadaa"] #island.eyes-asleep .l-eyes .eye { box-shadow: none; }
+
+/* ---- nothing loops when the app has been asked to stop ---- */
+body.no-anim[data-theme="fadaa"] .fd-sky,
+body[data-theme="fadaa"] .fd-sky[hidden] { display: none; }
+body.no-anim[data-theme="fadaa"] .tint::before,
+body.no-anim[data-theme="fadaa"] .tint::after,
+body.no-anim[data-theme="fadaa"] .clip::before,
+body.no-anim[data-theme="fadaa"] #island.eyes-busy .l-eyes .eyes { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  body[data-theme="fadaa"] .fd-sky { display: none; }
+  body[data-theme="fadaa"] .tint::before,
+  body[data-theme="fadaa"] .tint::after,
+  body[data-theme="fadaa"] .clip::before,
+  body[data-theme="fadaa"] #island.eyes-busy .l-eyes .eyes { animation: none; }
+}
+
+/* ===================================================================== */
+/* Liquid — Apple's Liquid Glass, as closely as a web view can hold it     */
+/* ===================================================================== */
+/* The four things that make it read as glass rather than as a blur, in the order they matter:
+ *   1. saturation. Real glass concentrates the colour behind it. The blur alone looks like fog.
+ *   2. a specular rim that is bright on two opposing arcs and dark on the other two, because a
+ *      lens catches the light twice, not evenly all the way round.
+ *   3. chromatic edges: a cool fringe on one side, a warm one on the other, which is the cheap
+ *      stand-in for the refraction Apple does with a displacement map.
+ *   4. the highlight tracks the light source. Ours is the cursor, and the island already knows
+ *      where that is.
+ * The tint is a neutral blue-grey rather than white: white glass is unreadable over a white
+ * desktop, and a neutral darkens a light background and lightens a dark one — which is what
+ * Apple themselves moved to in 26.1. */
+[data-theme="liquid"] {
+  --th-glass: 1;
+  --th-tint: rgba(96, 106, 132, .22); --th-tint-strong: rgba(88, 98, 124, .32);
+  --th-line: transparent; --th-line-w: 0px;  /* the rim is drawn below, not by the sheen's shadow */
+  --th-text: #fff; --th-soft: rgba(255, 255, 255, .74); --th-hi: #fff;
+  --th-solid: linear-gradient(180deg, #4a5168, #343a4c);  /* while a screen recorder blocks the capture */
+  --th-prev: #68718c;
+}
+
+/* 1. saturation, on the captured backdrop itself */
+body[data-theme="liquid"] #bd { filter: saturate(1.9) brightness(1.05) contrast(1.04); }
+
+/* text has to stay legible over a desktop we do not control, and a uniform wash heavy enough to
+ * guarantee that would stop being glass. A scrim weighted to the two ends instead: it sits where
+ * the clock and the date are and leaves the middle — where Najm is — clear. */
+body[data-theme="liquid"] .tint::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(18, 22, 34, .34), transparent 26%),
+    linear-gradient(270deg, rgba(18, 22, 34, .34), transparent 26%);
+}
+
+/* the pill sits a little off the desktop, the way a real pane of glass does */
+body[data-theme="liquid"] .clip {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, .18),
+    0 10px 30px -8px rgba(0, 0, 0, .45);
+}
+body[data-theme="liquid"] #island.expanded .clip,
+body[data-theme="liquid"] #island.peek .clip {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, .2),
+    0 30px 70px -16px rgba(0, 0, 0, .55);
+}
+
+/* 2. + 3. the rim: a gradient border, plus the two inner highlights and the chromatic fringe */
+body[data-theme="liquid"] .sheen {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 38%, rgba(255, 255, 255, .05));
+  box-shadow:
+    inset 0  1px 1px -0.5px rgba(255, 255, 255, .55),   /* the top catch */
+    inset 0 -1px 1px -0.5px rgba(255, 255, 255, .22),   /* the bottom bounce */
+    inset  1.5px 0 2px -1.5px rgba(150, 220, 255, .55), /* cool fringe, one edge */
+    inset -1.5px 0 2px -1.5px rgba(255, 214, 170, .45); /* warm fringe, the other */
+}
+body[data-theme="liquid"] .sheen::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.1px;
+  pointer-events: none;
+  background: linear-gradient(135deg,
+    rgba(255, 255, 255, .92) 0%,
+    rgba(255, 255, 255, .20) 24%,
+    rgba(255, 255, 255, .06) 48%,
+    rgba(255, 255, 255, .34) 70%,
+    rgba(255, 255, 255, .88) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+          mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+}
+
+/* 4. the highlight follows the light. --mx / --my are set by miqat/eyes.js from the same cursor
+ * reading the eyes already use, so this costs no new plumbing and no new polling. */
+body[data-theme="liquid"] .sheen::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(60% 150% at var(--mx, 50%) var(--my, 0%),
+    rgba(255, 255, 255, .22), transparent 68%);
+  transition: background .18s linear, opacity .3s ease;
+}
+
+/* the press squish: glass gives, then comes back. Apple's is a scale and a radius together. */
+body[data-theme="liquid"] #island:active .clip { transform: scale(.985); }
+
+/* over glass this pale, the eyes need their own contrast rather than borrowing the surface's */
+body[data-theme="liquid"] .l-eyes .eye {
+  box-shadow: 0 0 10px rgba(54, 181, 236, .5), 0 1px 2px rgba(0, 0, 0, .45);
+}
+
+body.th-solid[data-theme="liquid"] .sheen::before,
+body.th-solid[data-theme="liquid"] .sheen::after { opacity: .5; }
+body.no-anim[data-theme="liquid"] .sheen::after { transition: none; }

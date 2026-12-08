@@ -1,0 +1,39 @@
+<!-- نَجم — the emblem. Eight gold facets meeting at the centre, a recessed smoked-obsidian
+     inset, and a solid faceted core. Drawn for 64px and up; below that the facets stop reading
+     and the bar uses the two-blade bevel in fadaa.css instead. -->
+<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="najmGoldLight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FCE49E"/><stop offset="50%" stop-color="#E5A93C"/><stop offset="100%" stop-color="#B87D1E"/>
+    </linearGradient>
+    <linearGradient id="najmGoldShadow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C48824"/><stop offset="55%" stop-color="#8A5912"/><stop offset="100%" stop-color="#593607"/>
+    </linearGradient>
+    <linearGradient id="najmObsidian" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#1C2033"/><stop offset="50%" stop-color="#0B0D17"/><stop offset="100%" stop-color="#181D36"/>
+    </linearGradient>
+    <filter id="najmDepth" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.75"/>
+    </filter>
+  </defs>
+  <g filter="url(#najmDepth)">
+    <polygon points="100,18 100,100 80,82" fill="url(#najmGoldLight)"/>
+    <polygon points="100,18 120,82 100,100" fill="url(#najmGoldShadow)"/>
+    <polygon points="172,100 100,100 120,82" fill="url(#najmGoldLight)"/>
+    <polygon points="172,100 120,118 100,100" fill="url(#najmGoldShadow)"/>
+    <polygon points="100,182 80,118 100,100" fill="url(#najmGoldLight)" opacity="0.85"/>
+    <polygon points="100,182 100,100 120,118" fill="url(#najmGoldShadow)"/>
+    <polygon points="28,100 80,82 100,100" fill="url(#najmGoldLight)"/>
+    <polygon points="28,100 100,100 80,118" fill="url(#najmGoldShadow)" opacity="0.9"/>
+    <path d="M100 36 L114 86 L156 100 L114 114 L100 164 L86 114 L44 100 L86 86 Z"
+          fill="url(#najmObsidian)" stroke="rgba(252, 228, 158, 0.35)" stroke-width="0.8"/>
+    <polygon points="100,56 100,100 89,90" fill="url(#najmGoldLight)"/>
+    <polygon points="100,56 111,90 100,100" fill="url(#najmGoldShadow)"/>
+    <polygon points="138,100 100,100 111,90" fill="url(#najmGoldLight)"/>
+    <polygon points="138,100 111,110 100,100" fill="url(#najmGoldShadow)"/>
+    <polygon points="100,144 89,110 100,100" fill="url(#najmGoldLight)" opacity="0.85"/>
+    <polygon points="100,144 100,100 111,110" fill="url(#najmGoldShadow)"/>
+    <polygon points="62,100 89,90 100,100" fill="url(#najmGoldLight)"/>
+    <polygon points="62,100 100,100 89,110" fill="url(#najmGoldShadow)" opacity="0.9"/>
+  </g>
+</svg>

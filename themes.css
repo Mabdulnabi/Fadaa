@@ -1,0 +1,13 @@
+/* Island themes, shared by the island (style.css) and the Settings gallery (prefs.css).
+   A theme is only colors and one still decoration: nothing in it moves, so every theme costs the
+   same. Solid themes (no --th-glass) also skip the screen capture behind the
+   glass, so they cost less.
+     --th-bg      the island's own surface (solid themes)
+     --th-tint    the color over the glass (glass themes)
+     --th-line    the outline, and --th-line-w its width
+     --th-deco    one still image over the surface (gradients only)
+     --th-text    the main text, --th-soft the secondary text, --th-hi the highlight
+     --th-solid   a glass theme's own look without glass (while a screen recorder runs) */
+/* The island's own two themes live in miqat/fadaa.css: فضاء, and the liquid-glass one.
+   Nova's thirteen are gone with the rest of its identity. This file keeps the note above
+   because it still describes what a theme is allowed to be. */
