@@ -73,6 +73,9 @@ const PATCHES: &[(&str, &str, &str)] = &[
     ("renderer.js", "  document.body.classList.toggle('no-blur', state.features.noBlur === true);\n", "  document.body.classList.toggle('no-blur', state.features.noBlur === true);\n  // the collapsed bar's width: miqat.css widens it, this takes it back to the narrow pill\n  document.body.classList.toggle('bar-compact', state.features.barWide === false);\n"),
     ("renderer.js", "  let [w, h] = (anchor.vertical ? VDIMS : DIMS)[lastMode] || DIMS.idle;\n", "  let [w, h] = (anchor.vertical ? VDIMS : DIMS)[lastMode] || DIMS.idle;\n  if (!anchor.vertical && lastMode === 'idle' && state.features.barWide === false) w = 236;\n"),
     ("renderer.js", "  $('#t-label').textContent = label;\n", "  $('#t-label').textContent = label;\n  t.dir = /^[^\\p{L}]*[\\p{Script=Arabic}\\p{Script=Hebrew}]/u.test(label || '') ? 'rtl' : 'ltr';\n"),
+    // نَجم's emblem, which the eyes turn into every so often. Two faces back to back so the
+    // spin is a real solid and not a sheet of paper turning edge-on (miqat/fadaa.css).
+    ("index.html", "        <div class=\"eyes\"><i class=\"eye\"><b></b></i><i class=\"eye\"><b></b></i></div>\n", "        <div class=\"eyes\"><i class=\"eye\"><b></b></i><i class=\"eye\"><b></b></i></div>\n        <i class=\"najm-star\" aria-hidden=\"true\"><b class=\"ns-f\"></b><b class=\"ns-b\"></b></i>\n"),
     // our eyes and our character, in place of Nova's
     ("index.html", "  <script src=\"views/nova.js\"></script>\n", "  <script src=\"miqat/eyes.js\"></script>\n"),
     ("index.html", "  <script src=\"views/scene.js\"></script>\n", "  <script src=\"miqat/character.js\"></script>\n"),

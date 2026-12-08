@@ -198,6 +198,47 @@ body[data-theme="fadaa"] #island:not(.vertical) .fd-sky { display: block; }
 /* an untethered astronaut is not stable: a slow tumble sells the weightlessness */
 @keyframes fd-tumble { from { rotate: 0deg; } to { rotate: 360deg; } }
 
+/* ---- نَجم turns into the emblem ---- */
+/* Every 22 seconds the two eyes fold away and the star takes their place, turns once, and goes.
+ * It is a real solid, not a picture of one: two copies of the emblem sit back to back in a
+ * preserve-3d box, each with its back face hidden, so at 90 degrees you see the star edge-on and
+ * past it you are looking at its other side. The back copy is flipped on X as well as turned, or
+ * the far side would read as a mirror image of the near one.
+ * The whole thing is CSS - nothing here needs a frame of JavaScript. */
+body[data-theme="fadaa"] #island:not(.vertical).idle.eyes .l-eyes { perspective: 460px; }
+
+.najm-star {
+  position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+  transform-style: preserve-3d; opacity: 0; pointer-events: none; display: none;
+}
+.najm-star b {
+  position: absolute; inset: 0; backface-visibility: hidden;
+  background: url("najm.svg") center / contain no-repeat;
+  filter: drop-shadow(0 0 7px rgba(229, 169, 60, .45));
+}
+.najm-star .ns-b { transform: rotateY(180deg) scaleX(-1); }
+
+body[data-theme="fadaa"] #island:not(.vertical).idle.eyes .najm-star {
+  display: block; animation: najm-turn 22s ease-in-out infinite;
+}
+/* the eyes step aside for exactly as long as the star is up */
+body[data-theme="fadaa"] #island:not(.vertical).idle.eyes .l-eyes .eyes {
+  animation: najm-eyes-aside 22s ease-in-out infinite;
+}
+
+@keyframes najm-turn {
+  0%, 74%   { opacity: 0; transform: rotateX(12deg) rotateY(-120deg) scale(.3); }
+  78%       { opacity: 1; transform: rotateX(12deg) rotateY(0deg) scale(1.08); }
+  80%       {              transform: rotateX(12deg) rotateY(0deg) scale(1); }
+  92%       { opacity: 1; transform: rotateX(12deg) rotateY(360deg) scale(1); }
+  96%       { opacity: 0; transform: rotateX(12deg) rotateY(470deg) scale(.3); }
+  100%      { opacity: 0; transform: rotateX(12deg) rotateY(470deg) scale(.3); }
+}
+@keyframes najm-eyes-aside {
+  0%, 73%, 97%, 100% { opacity: 1; transform: scale(1); }
+  77%, 94%           { opacity: 0; transform: scale(.35); }
+}
+
 /* ---- the LED read-out ---- */
 /* The clock and the telemetry are a dot-matrix panel, not text in a display face: a dot grid is
  * clipped to the glyphs, so the numerals are made of the same micro-cubes whatever font the
@@ -302,6 +343,7 @@ body[data-theme="fadaa"] #island.eyes-alert .l-eyes .eye {
 body[data-theme="fadaa"] #island.eyes-asleep .l-eyes .eye { box-shadow: none; }
 
 /* ---- nothing loops when the app has been asked to stop ---- */
+body.no-anim[data-theme="fadaa"] .najm-star,
 body.no-anim[data-theme="fadaa"] .fd-sky,
 body[data-theme="fadaa"] .fd-sky[hidden] { display: none; }
 body.no-anim[data-theme="fadaa"] .tint::before,
