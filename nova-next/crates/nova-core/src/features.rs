@@ -14,6 +14,15 @@ pub fn defaults() -> Map<String, Value> {
         ("tabPrayer", json!(true)),
         ("tabTimer", json!(true)),
         ("tabSystem", json!(true)),
+        // Control Center: the radios, the two levels, and the session actions (views/control.js)
+        ("tabControl", json!(true)),
+        // the pages added after the Gili survey (views/note.js, clipboard.js, waterpage.js,
+        // notifs.js, mixer.js). Each is a page the user can switch off like any other.
+        ("tabNote", json!(true)),
+        ("tabClip", json!(true)),
+        ("tabWater", json!(true)),
+        ("tabNotif", json!(true)),
+        ("tabMixer", json!(true)),
         // idle pill slides
         ("slideClock", json!(true)),
         ("slideStats", json!(true)),
@@ -23,6 +32,10 @@ pub fn defaults() -> Map<String, Value> {
         // Settings > Island > Style: which of the seven read-out styles the bar wears
         // (miqat/fadaa.css). "dot" is the dot-matrix panel فضاء started with.
         ("barStyle", json!("dot")),
+        // Settings > Island > Layout: "classic" is the shell this app shipped with (a pill of
+        // tab names in the top row); "horizon" gives the page its own title and moves the pages
+        // to a strip along the foot (views/shell.js). Neither replaces the other.
+        ("layout", json!("horizon")),
         ("slideNet", json!(false)), // (1.8.7) ↓ ↑ and the ping on the closed island
         // live activities
         ("mediaPill", json!(true)),
@@ -70,6 +83,11 @@ pub fn defaults() -> Map<String, Value> {
         ("privacyDots", json!(true)),
         // other apps' notifications on the island (1.8; they hold messages, so off until asked)
         ("appNotify", json!(false)),
+        // The Mode tile: "normal", "dnd" or "sleep". Kept here rather than in the panel because
+        // it has to outlive a reload and be readable from Rust, and because what it suppresses
+        // lives outside the panel. It is deliberately not a boolean: "sleep" is DND plus a dimmed
+        // island, and a second boolean for that would let the two disagree.
+        ("focusMode", json!("normal")),
         // Apps tab: apps with a window open come first (1.8)
         ("appsRunningFirst", json!(true)),
         // companion
@@ -133,6 +151,21 @@ pub const THEMES: &[&str] = &["fadaa", "liquid"];
 pub const SOLID_THEMES: &[&str] = &["fadaa"];
 
 /// Keeps only known keys with values of the right type (numbers rounded and clamped to their range).
+/// Every setting whose value is a word rather than a switch or a number, with the words it
+/// accepts. pick() takes a string only when it is in this table, so a value a page sends can
+/// never reach the store unchecked — and a setting left out of the table is silently dropped,
+/// which is how `barStyle` and `layout` went nowhere before they were listed here.
+fn choices(key: &str) -> Option<&'static [&'static str]> {
+    Some(match key {
+        "theme" => THEMES,
+        "prefsLang" => &["en", "ar"],
+        "barStyle" => &["dot", "brass", "orbit", "relief", "ember", "frost", "gilt", "quiet"],
+        "layout" => &["classic", "horizon"],
+        "focusMode" => &["normal", "dnd", "sleep"],
+        _ => return None,
+    })
+}
+
 pub fn pick(obj: &Value, defaults: &Map<String, Value>) -> Map<String, Value> {
     let mut out = Map::new();
     let Some(obj) = obj.as_object() else { return out };
@@ -141,12 +174,8 @@ pub fn pick(obj: &Value, defaults: &Map<String, Value>) -> Map<String, Value> {
         if !defaults.contains_key(k) {
             continue;
         }
-        if k == "theme" {
-            if v.as_str().is_some_and(|s| THEMES.contains(&s)) {
-                out.insert(k.clone(), v.clone());
-            }
-        } else if k == "prefsLang" {
-            if v.as_str().is_some_and(|s| s == "en" || s == "ar") {
+        if let Some(allowed) = choices(k) {
+            if v.as_str().is_some_and(|s| allowed.contains(&s)) {
                 out.insert(k.clone(), v.clone());
             }
         } else if let Some((lo, hi)) = range(k) {

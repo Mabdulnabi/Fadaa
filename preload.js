@@ -33,9 +33,25 @@ contextBridge.exposeInMainWorld('nova', {
   onScreenshot: on('screenshot'),
   onNetwork: on('network'),
   onClipSmart: on('clip-smart'),
+  // another app's notification, as the app notices it (services/appnotify.rs). The service keeps
+  // nothing; the Notifications page holds what it is sent for this session only.
+  onAppNotify: on('app-notify'),
   onNear: on('near'),
   clipAction: (action) => ipcRenderer.send('clip-action', action),
   network: () => ipcRenderer.invoke('net-get'),
+  // the volume mixer (views/mixer.js): one row an app, level 0..1
+  mixer: {
+    list: () => ipcRenderer.invoke('mixer-list'),
+    set: (pid, level) => ipcRenderer.invoke('mixer-set', pid, level),
+    mute: (pid, on) => ipcRenderer.invoke('mixer-mute', pid, on),
+  },
+  // Control Center (views/control.js). power() ends the session, so it is only ever called from
+  // a click the user just made, after the panel has asked.
+  control: {
+    radios: () => ipcRenderer.invoke('control-radios'),
+    radio: (kind, on) => ipcRenderer.invoke('control-radio-set', kind, on),
+    power: (action) => ipcRenderer.invoke('control-power', action),
+  },
   onShotSaved: on('shot-saved'),
   shotToShelf: () => ipcRenderer.send('shot-to-shelf'),
   onUpdate: on('update'),

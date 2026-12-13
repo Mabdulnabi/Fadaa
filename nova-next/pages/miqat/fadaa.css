@@ -51,6 +51,13 @@ body[data-theme="fadaa"] {
   --fill-2: rgba(248, 250, 252, .11);
   --text-3: rgba(248, 250, 252, .42);
   --accent-rgb: 56, 189, 248;
+  /* The chrome: the header buttons and anything else that is furniture rather than content.
+     These are opaque on purpose. A translucent circle over a starfield picks up whatever star
+     happens to sit under it, and a row of buttons that each read a different brightness looks
+     broken rather than atmospheric — the sky belongs behind the content, not inside a control. */
+  --chrome-btn: #17171C;
+  --chrome-btn-hover: #23232A;
+  --chrome-btn-off: rgba(23, 23, 28, .5);
 }
 
 /* ---- the edge ---- */
@@ -558,3 +565,420 @@ body[data-theme="liquid"] .l-eyes .eye {
 body.th-solid[data-theme="liquid"] .sheen::before,
 body.th-solid[data-theme="liquid"] .sheen::after { opacity: .5; }
 body.no-anim[data-theme="liquid"] .sheen::after { transition: none; }
+
+/* ---- Control Center (views/control.js) ----
+   Two bands: what is on, and what is set to a level. Ending the session is not a band of its own
+   — it is one chip that opens a menu. Five always-visible buttons that end the session are five
+   chances to end it by accident, and this panel sits one tab away from the media controls.
+   The panel has 162px to work in, so every row here is measured, not guessed. */
+/* the view is itself a flex column, so .cc must be told to take the whole width: left to
+   shrink-to-fit it collapses to its narrowest child and the sliders end up 0px wide */
+.cc { display: flex; flex-direction: column; gap: 8px; width: 100%; height: 100%; align-self: stretch; }
+.ctl-top { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.ctl-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.ctl-tile {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px;
+  padding: 9px 12px; border: 0; border-radius: 13px; cursor: pointer; text-align: start;
+  background: var(--fill-1); color: var(--text-2);
+  transition: background .18s var(--ease-out), color .18s var(--ease-out);
+}
+.ctl-tile .s { width: 17px; height: 17px; }
+.ctl-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ctl-name { font-size: 13px; font-weight: 600; }
+.ctl-state { font-size: 11px; color: var(--text-3); }
+.ctl-tile[aria-pressed="true"] {
+  background: rgba(var(--accent-rgb), .22); color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .45);
+}
+.ctl-tile[aria-pressed="true"] .ctl-state { color: rgba(255, 255, 255, .72); }
+.ctl-tile:hover { background: var(--fill-2); }
+.ctl-tile[aria-pressed="true"]:hover { background: rgba(var(--accent-rgb), .3); }
+
+/* a level is one line: what it is, where it sits, what it reads */
+.ctl-levels { display: flex; flex-direction: column; gap: 8px; }
+.ctl-lv {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 11px;
+  height: 34px; padding: 0 13px; border-radius: 12px; background: var(--fill-1);
+}
+.ctl-lv > .s { width: 16px; height: 16px; color: var(--text-3); }
+.ctl-lv > .slider { min-width: 0; }
+.ctl-lv > b {
+  min-width: 36px; text-align: end; font-size: 12px; font-weight: 600; color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* the session chip: quiet until you reach for it, and it never acts on one click */
+.ctl-pwr { position: relative; }
+.ctl-pwr-btn {
+  display: flex; align-items: center; gap: 7px; height: 100%; padding: 0 14px;
+  border: 0; border-radius: 13px; cursor: pointer; font: inherit;
+  font-size: 13px; font-weight: 650; background: rgba(224, 70, 62, .14); color: #F2857E;
+  transition: background .18s var(--ease-out);
+}
+.ctl-pwr-btn:hover, .ctl-pwr-btn[aria-expanded="true"] { background: rgba(224, 70, 62, .26); }
+.ctl-pwr-btn .s { width: 16px; height: 16px; }
+.ctl-pwr-btn .caret { width: 13px; height: 13px; transition: transform .2s var(--ease-out); }
+.ctl-pwr-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
+body.no-anim .ctl-pwr-btn .caret { transition: none; }
+
+/* two columns, because one is 165px tall and the panel has 107px left under the chip.
+   Opaque on purpose: a translucent sheet over a lit slider track is unreadable. */
+.ctl-menu {
+  position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 6;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; width: 246px; padding: 5px;
+  border-radius: 13px; background: #141826;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .55), inset 0 0 0 1px var(--card-stroke);
+}
+.ctl-menu[hidden] { display: none; }
+.ctl-pw {
+  display: flex; align-items: center; gap: 8px; height: 29px; padding: 0 9px;
+  border: 0; border-radius: 9px; cursor: pointer; text-align: start;
+  background: transparent; color: var(--text-2); font: inherit;
+  font-size: 12px; font-weight: 550; white-space: nowrap;
+  transition: background .14s var(--ease-out), color .14s var(--ease-out);
+}
+.ctl-pw .s { width: 15px; height: 15px; }
+.ctl-pw:hover { background: var(--fill-2); color: #fff; }
+/* armed: the item is now the confirmation, and says so */
+.ctl-pw.arm { background: rgba(224, 70, 62, .9); color: #fff; }
+
+/* ======== Horizon: the shell, measured against Gili ========
+   Horizon is the second of the two layouts; Classic is untouched, so every rule here is scoped
+   to the layout. The geometry below is measured, not guessed: a header of two rows, the page,
+   and a pager that is dots at rest and icons the moment you reach for it.
+
+   The reason the shell is built this way: the title needs the middle of the row to itself, so
+   it is taken out of the flow and centred absolutely between the two button groups. A pill of
+   tab names in the top row — what Classic does — eats that width, and beside a long track name
+   the two overlap outright. */
+
+/* ---- the header ---- 24px of side margin, 10px above, 4px below. */
+body[data-layout="horizon"] .sh {
+  display: flex; flex-direction: column;
+  padding: 10px 24px 4px; margin: 0 -14px 0; /* the view already has 14px of its own */
+}
+/* the machine's state, in a line that reads as a footnote: battery, when, weather */
+body[data-layout="horizon"] .sh-status {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  height: 22px; font-size: 11px; color: #A1A1AA; font-variant-numeric: tabular-nums;
+}
+/* name the cells: on a desktop the battery is hidden, and a display:none child leaves no cell
+   behind, which would slide the clock into the one meant for it */
+body[data-layout="horizon"] .sh-batt { grid-column: 1; justify-self: start; display: flex; align-items: center; gap: 6px; min-width: 64px; }
+body[data-layout="horizon"] #sh-when { grid-column: 2; justify-self: center; display: flex; align-items: center; gap: 8px; }
+body[data-layout="horizon"] #sh-wx { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 6px; min-width: 64px; }
+body[data-layout="horizon"] .sh-status .clock-time { flex-direction: row; align-items: baseline; gap: 8px; white-space: nowrap; }
+body[data-layout="horizon"] .sh-status #x-clock,
+body[data-layout="horizon"] .sh-status #x-date { font-size: 11px; font-weight: 400; letter-spacing: 0; color: #A1A1AA; }
+body[data-layout="horizon"] .sh-status .wx-mini b { font-size: 11px; font-weight: 400; color: #A1A1AA; }
+body[data-layout="horizon"] .sh-status .wx-mini .s { width: 13px; height: 13px; }
+
+/* ---- the title row ---- */
+body[data-layout="horizon"] .sh-title {
+  position: relative; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-top: 8px; height: 32px;
+}
+body[data-layout="horizon"] .sh-title .sh-slot { display: flex; align-items: center; }
+body[data-layout="horizon"] .sh-side { display: flex; align-items: center; gap: 8px; z-index: 1; flex: none; }
+/* taken out of the flow so the two button groups can never push it off centre; 80px of clearance
+   each side is exactly two buttons and their gap */
+body[data-layout="horizon"] .sh-name {
+  position: absolute; inset-inline: 80px; margin: 0; z-index: 0;
+  font-size: 18px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2;
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* one button shape for the whole header: a filled circle, quiet until you reach for it */
+body[data-layout="horizon"] .sh-title .sh-slot > button,
+body[data-layout="horizon"] .sh-nav {
+  display: grid; place-items: center; width: 32px; height: 32px; flex: none;
+  border: 0; border-radius: 50%; cursor: pointer; padding: 0;
+  background: var(--chrome-btn); color: #E4E4E7;
+  transition: background .15s var(--ease-out), color .15s var(--ease-out), transform .12s var(--ease-out);
+}
+body[data-layout="horizon"] .sh-title .sh-slot > button:hover,
+body[data-layout="horizon"] .sh-nav:hover { background: var(--chrome-btn-hover); color: #fff; }
+body[data-layout="horizon"] .sh-title .sh-slot > button:active,
+body[data-layout="horizon"] .sh-nav:active { transform: scale(.9); }
+body[data-layout="horizon"] .sh-title .sh-slot > button:disabled,
+body[data-layout="horizon"] .sh-nav:disabled { background: var(--chrome-btn-off); color: rgba(255,255,255,.25); cursor: default; transform: none; }
+body[data-layout="horizon"] .sh-nav .s { width: 16px; height: 16px; }
+body[data-layout="horizon"] #sh-bell .s, body[data-layout="horizon"] #sh-gear .s { width: 15px; height: 15px; }
+body[data-layout="horizon"] .sh-title .gear:hover { transform: none; }
+/* unread mail: a dot on the bell, not a number — the count belongs on the page */
+body[data-layout="horizon"] #sh-bell { position: relative; }
+body[data-layout="horizon"] #sh-bell[data-unread="1"]::after {
+  content: ""; position: absolute; top: 4px; inset-inline-end: 4px; width: 8px; height: 8px;
+  border-radius: 50%; background: #3B82F6; box-shadow: 0 0 6px #3B82F6;
+}
+
+/* ---- the pager ----
+   Dots while you are reading the page, icons the moment you reach for them. At rest it is not a
+   control at all: no background, no border, no shadow — just the dots. Reaching for it is what
+   turns it into one, and the band it then draws is the only translucent surface in the shell. */
+body[data-layout="horizon"] .pg {
+  position: absolute; inset-inline: 0; bottom: 6px; z-index: 4;
+  display: flex; justify-content: center; align-items: center; gap: 6px;
+  width: max-content; max-width: calc(100% - 24px); margin: 0 auto;
+  height: 20px; padding: 0 10px; border-radius: 99px;
+  background: transparent; border: 1px solid transparent; box-shadow: none;
+  transition: height .25s var(--ease-out), gap .25s var(--ease-out), padding .25s var(--ease-out),
+    background-color .25s var(--ease-out), border-color .25s var(--ease-out), box-shadow .25s var(--ease-out);
+}
+body[data-layout="horizon"] .pg .seg-thumb { display: none; }
+body[data-layout="horizon"] .pg .tab {
+  position: relative; width: 5px; height: 5px; padding: 0; gap: 0; border: 0;
+  border-radius: 99px; background: rgba(255, 255, 255, .5); color: inherit;
+  display: grid; place-items: center; overflow: hidden;
+  transition: width .2s var(--ease-out), height .2s var(--ease-out),
+    background-color .2s var(--ease-out), box-shadow .2s var(--ease-out);
+}
+body[data-layout="horizon"] .pg .tab:hover { background: rgba(255, 255, 255, .8); }
+body[data-layout="horizon"] .pg .tab span,
+body[data-layout="horizon"] .pg .tab .badge { display: none; }
+body[data-layout="horizon"] .pg .tab svg { width: 0; height: 0; opacity: 0; transition: opacity .1s var(--ease-out); }
+/* the one that is open is a bar, lit from within */
+body[data-layout="horizon"] .pg .tab.active {
+  width: 16px; background: rgb(var(--accent-rgb));
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), .5);
+}
+/* reached for: the band appears and every dot becomes its own icon */
+body[data-layout="horizon"] .pg:hover, body[data-layout="horizon"] .pg:focus-within {
+  height: 34px; gap: 4px; padding: 0 8px;
+  background: rgba(255, 255, 255, .12);
+  -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
+  border-color: rgba(255, 255, 255, .2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .25), inset 0 1px 1px rgba(255, 255, 255, .2);
+}
+body[data-layout="horizon"] .pg:hover .tab,
+body[data-layout="horizon"] .pg:focus-within .tab {
+  width: 28px; height: 28px; background: transparent; box-shadow: none; color: rgba(255, 255, 255, .75);
+}
+body[data-layout="horizon"] .pg:hover .tab:hover,
+body[data-layout="horizon"] .pg:focus-within .tab:hover { background: rgba(255, 255, 255, .15); color: #fff; }
+body[data-layout="horizon"] .pg:hover .tab.active,
+body[data-layout="horizon"] .pg:focus-within .tab.active {
+  background: rgb(var(--accent-rgb)); color: #fff;
+  box-shadow: 0 1px 3px rgba(var(--accent-rgb), .4);
+}
+body[data-layout="horizon"] .pg:hover .tab svg,
+body[data-layout="horizon"] .pg:focus-within .tab svg { width: 15px; height: 15px; opacity: 1; }
+
+/* Horizon gives the pager a band of its own at the foot rather than letting it sit on top of a
+   card. The pages keep exactly the height they have in Classic; the island grows by the band.
+   renderer.js positionIsland() carries the same 262 so the window and the surface agree. */
+/* 276, not Gili's 262: the number that has to match is the room the PAGES get, not the panel.
+   Gili leaves its pages 164px under a header of the same build; ours is 276 - 86 header
+   - 26 pager band = 164. Matching the outer number instead would have left the System card's
+   four rows 14px short, and they spill out of the card rather than shrink. */
+body[data-layout="horizon"] #island.expanded { --w: 614px; --h: 276px; }
+/* 26px, not 40: the pager is 20px tall at rest and only grows over the page when reached for,
+   so the band it needs standing room in is its resting height plus the 6px it sits off the
+   floor. The 14px that buys goes to the pages, which is where the System cards were running
+   out of room. renderer.js positionIsland() carries the same two numbers. */
+body[data-layout="horizon"] .l-expanded { padding-bottom: 26px; }
+body.no-anim[data-layout="horizon"] .pg,
+body.no-anim[data-layout="horizon"] .pg .tab { transition: none; }
+
+/* ======== the five pages added after the Gili survey ========
+   Each root carries width: 100%. The .view around them centres its children, so a page left to
+   shrink-to-fit collapses to its narrowest row and the sliders inside end up 0px wide — the same
+   trap the Control Center fell into. */
+
+/* ---- Mini Note (views/note.js) ----
+   List on one side, the note on the other, both always visible: the panel is wide and short, so
+   a list that replaces the editor would mean a step for every switch between two notes. */
+.nt { width: 100%; display: grid; grid-template-columns: 170px 1fr; gap: 8px; height: 100%; min-height: 0; }
+.nt-list { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.nt-bar { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.nt-find {
+  min-width: 0; height: 28px; padding: 0 10px; border: 0; border-radius: 9px;
+  background: var(--fill-1); color: var(--text-1); font: inherit; font-size: 12px;
+}
+.nt-find::placeholder { color: var(--text-3); }
+.nt-find:focus-visible { outline: 2px solid rgba(var(--accent-rgb), .6); outline-offset: 0; }
+.nt-new, .nt-act {
+  display: grid; place-items: center; width: 28px; height: 28px; flex: none;
+  border: 0; border-radius: 9px; cursor: pointer;
+  background: var(--fill-1); color: var(--text-2);
+  transition: background .16s var(--ease-out), color .16s var(--ease-out);
+}
+.nt-new:hover, .nt-act:hover { background: var(--fill-2); color: #fff; }
+.nt-act[aria-pressed="true"] { background: rgba(var(--accent-rgb), .25); color: #fff; }
+.nt-act:disabled { opacity: .35; cursor: default; }
+.nt-new .s, .nt-act .s { width: 15px; height: 15px; }
+.nt-items { display: flex; flex-direction: column; gap: 4px; overflow: auto; min-height: 0; padding-inline-end: 2px; }
+.nt-item {
+  display: flex; flex-direction: column; gap: 1px; padding: 7px 9px; text-align: start;
+  border: 0; border-radius: 10px; cursor: pointer; background: transparent; color: var(--text-2);
+  transition: background .14s var(--ease-out);
+}
+.nt-item:hover { background: var(--fill-1); }
+.nt-item.on { background: rgba(var(--accent-rgb), .18); color: #fff; }
+.nt-item.pin { box-shadow: inset 2px 0 0 rgb(var(--accent-rgb)); }
+.nt-t { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-b { font-size: 11px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-item.on .nt-b { color: rgba(255, 255, 255, .62); }
+.nt-none { width: 100%; margin: 10px 0 0; padding: 0 4px; font-size: 11.5px; color: var(--text-3); text-align: center; }
+
+.nt-edit { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.nt-text {
+  flex: 1; min-height: 0; resize: none; padding: 10px 12px; border: 0; border-radius: 12px;
+  background: var(--fill-1); color: var(--text-1); font: inherit; font-size: 12.5px; line-height: 1.55;
+}
+.nt-text::placeholder { color: var(--text-3); }
+.nt-text:focus-visible { outline: 2px solid rgba(var(--accent-rgb), .55); }
+.nt-foot { display: flex; align-items: center; gap: 6px; }
+.nt-when { flex: 1; font-size: 11px; color: var(--text-3); }
+
+/* ---- Clipboard (views/clipboard.js) ---- */
+.cb { width: 100%; display: flex; flex-direction: column; gap: 7px; height: 100%; min-height: 0; }
+.cb-bar { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.cb-items { display: flex; flex-direction: column; gap: 4px; overflow: auto; min-height: 0; padding-inline-end: 2px; }
+.cb-item {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px;
+  padding: 8px 11px; border: 0; border-radius: 10px; cursor: pointer; text-align: start;
+  background: var(--fill-1); color: var(--text-2);
+  transition: background .14s var(--ease-out), color .14s var(--ease-out);
+}
+.cb-item:hover { background: var(--fill-2); color: #fff; }
+.cb-item.copied { background: rgba(var(--accent-rgb), .3); color: #fff; }
+.cb-t { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-n { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
+/* a link and an address earn a mark; a paragraph does not need one */
+.cb-item[data-k="link"] .cb-n { color: #7DD3FC; }
+.cb-item[data-k="mail"] .cb-n { color: #C4B5FD; }
+
+/* ---- Water (views/waterpage.js) ---- */
+.wt { width: 100%; display: grid; grid-template-columns: 74px 1fr auto; gap: 14px; align-items: center; height: 100%; }
+.wt-gauge {
+  position: relative; height: 100%; max-height: 150px; border-radius: 18px; overflow: hidden;
+  background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--card-stroke);
+  display: grid; place-items: center;
+}
+.wt-gauge b {
+  position: absolute; inset-inline: 0; bottom: 0; height: 0;
+  background: linear-gradient(180deg, rgba(56, 189, 248, .85), rgba(14, 116, 180, .95));
+  transition: height .5s var(--ease-out);
+}
+.wt-gauge span { position: relative; font-size: 15px; font-weight: 700; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+.wt-mid { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wt-count { display: flex; align-items: baseline; gap: 9px; }
+.wt-count b { font-size: 40px; font-weight: 750; line-height: 1; }
+.wt-count span { font-size: 11.5px; color: var(--text-3); }
+.wt-pips { display: flex; flex-wrap: wrap; gap: 5px; }
+.wt-pips i {
+  width: 13px; height: 17px; border-radius: 3px 3px 5px 5px;
+  background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--card-stroke);
+  transition: background .3s var(--ease-out);
+}
+.wt-pips i.on { background: rgba(56, 189, 248, .85); box-shadow: none; }
+.wt-side { display: flex; flex-direction: column; gap: 7px; align-items: stretch; }
+.wt-drink {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px 18px; border: 0; border-radius: 13px; cursor: pointer;
+  background: rgba(var(--accent-rgb), .9); color: #fff; font: inherit; font-size: 13.5px; font-weight: 650;
+  transition: background .16s var(--ease-out);
+}
+.wt-drink:hover { background: rgb(var(--accent-rgb)); }
+.wt-drink .s { width: 17px; height: 17px; }
+.wt-undo { width: 100%; }
+.wt.done .wt-count b { color: #7DD3FC; }
+
+/* ---- Notifications (views/notifs.js) ---- */
+.nf { width: 100%; height: 100%; min-height: 0; }
+.nf-items { display: flex; flex-direction: column; gap: 5px; height: 100%; overflow: auto; padding-inline-end: 2px; }
+.nf-item {
+  display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 10px;
+  padding: 9px 11px; border: 0; border-radius: 11px; cursor: pointer; text-align: start;
+  background: var(--fill-1); color: var(--text-2);
+  transition: background .14s var(--ease-out);
+}
+.nf-item:hover { background: var(--fill-2); }
+.nf-ico { width: 26px; height: 26px; border-radius: 8px; object-fit: cover; flex: none; }
+.nf-letter { display: grid; place-items: center; background: var(--fill-2); color: #fff; font-size: 13px; font-weight: 700; }
+.nf-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nf-top { display: flex; align-items: baseline; gap: 8px; }
+.nf-top b { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nf-top i { font-style: normal; font-size: 10.5px; color: var(--text-3); }
+.nf-body { font-size: 11.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* ---- Volume Mixer (views/mixer.js) ---- */
+.mx { width: 100%; height: 100%; min-height: 0; }
+.mx-items { display: flex; flex-direction: column; gap: 5px; height: 100%; overflow: auto; padding-inline-end: 2px; }
+.mx-row {
+  display: grid; grid-template-columns: auto 112px 1fr auto; align-items: center; gap: 11px;
+  padding: 0 12px; height: 38px; border-radius: 11px; background: var(--fill-1);
+}
+.mx-mute {
+  display: grid; place-items: center; width: 26px; height: 26px; flex: none;
+  border: 0; border-radius: 50%; cursor: pointer; background: transparent; color: var(--text-2);
+  transition: color .14s var(--ease-out), background .14s var(--ease-out);
+}
+.mx-mute:hover { background: var(--fill-2); color: #fff; }
+.mx-mute .s { width: 16px; height: 16px; }
+.mx-row[data-muted="true"] .mx-mute { color: #F2857E; }
+.mx-row[data-muted="true"] .mx-name, .mx-row[data-muted="true"] .mx-val { opacity: .5; }
+.mx-name { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-track {
+  position: relative; height: 6px; border-radius: 99px; background: var(--fill-2);
+  cursor: pointer; touch-action: none;
+}
+/* The fill is where the slider is set. The peak sits inside it and is what is coming out of the
+   app right now, so a row tells you both at a glance: where you put it, and whether it is making
+   any sound at all. The peak is nested rather than layered so it can never run past the level. */
+.mx-fill {
+  position: absolute; inset-block: 0; inset-inline-start: 0; width: 0; overflow: hidden;
+  border-radius: 99px; background: rgba(248, 250, 252, .3);
+}
+.mx-peak {
+  position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0);
+  background: var(--text-1); transition: transform .12s linear;
+}
+.mx-row[data-muted="true"] .mx-fill { background: rgba(248, 250, 252, .14); }
+.mx-row[data-muted="true"] .mx-peak { background: var(--text-3); }
+.mx-val { min-width: 38px; text-align: end; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2); }
+body.no-anim .wt-gauge b, body.no-anim .wt-pips i, body.no-anim .mx-peak { transition: none; }
+
+/* ======== which panel draws ========
+   Horizon's expanded panel is the React app in ui/ (served at app/); Classic's is the 1.7 page.
+   Both ship. The old layer is hidden rather than removed, so switching back to Classic is a
+   repaint and not a reload — and so a page that isn't ported yet still has somewhere to be.
+   #fd-root is only ever visible in expanded: every other mode (idle, the bar, a reminder, a
+   toast) belongs to the 1.7 page and always will. */
+#fd-root { display: none; }
+body[data-layout="horizon"] #island.expanded #fd-root { display: block; }
+/* Every classic layer, not just the expanded one. The compact and peek layers stay "visible"
+   while the island is open — they are positioned off to the side and normally covered by the
+   expanded layer — so with only .l-expanded hidden their album art and icons showed through the
+   React panel, which has no background of its own. */
+body[data-layout="horizon"] #island.expanded .layer:not(#fd-root) { visibility: hidden; pointer-events: none; }
+
+/* ======== Sleep mode ========
+   Do Not Disturb takes away the interruptions; Sleep also takes away the glare — the island at
+   half strength, so a glance still finds it but a dark room is not lit by it. It comes back to
+   full on hover, because a thing you have deliberately reached for is a thing you want to read.
+   Only the dim is here. What Sleep suppresses is the same as what DND suppresses, and that is
+   gated in one place (APP_NOTIFY_JS) rather than duplicated per mode. */
+body[data-focus="sleep"] #island { opacity: .55; transition: opacity .3s ease; }
+body[data-focus="sleep"] #island:hover,
+body[data-focus="sleep"] #island.expanded { opacity: 1; }
+
+/* ======== no drop shadow ========
+   Classic throws a wide soft shadow under the island (style.css:91 closed, :95 open — up to
+   60px of blur offset 24px down). That is right for something floating above a desktop, and
+   wrong for this one: Fadaa's bar sits in the notch pretending to be part of the bezel, and
+   real bezel casts nothing onto the screen under it. On a dark wallpaper the halo does not read
+   as depth at all, just as a smudge around the bar — which is exactly how it looks closed, where
+   the shadow is taller than the bar it belongs to.
+
+   The edge is still drawn, from the inside: `.sheen` keeps its 1px inset ring, so the panel has
+   a defined boundary over a bright window without painting a single pixel outside its own box.
+
+   Scoped to the theme rather than the layout, because the closed bar is the worse case and it
+   can be in either layout. Classic's own rules are untouched. */
+body[data-theme="fadaa"] .clip,
+body[data-theme="fadaa"] #island.expanded .clip,
+body[data-theme="fadaa"] #island.peek .clip { box-shadow: none; }
+/* While a drag is in progress the island genuinely is lifted off the screen, and the shadow is
+   the only thing saying so. It is kept, and kept tight. */
+body[data-theme="fadaa"] #island.moving .clip { box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .7); }

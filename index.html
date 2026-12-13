@@ -197,6 +197,9 @@
             <button role="tab" data-tab="radio" class="tab" aria-label="Quran Radio" hidden>
               <svg class="s" viewBox="0 0 24 24"><path d="M4 9.5 18 4"/><rect x="3" y="9" width="18" height="11" rx="2"/><circle cx="8.5" cy="14.5" r="2.5"/><path d="M14 13h4M14 16h4"/></svg><span>Radio</span>
             </button>
+            <button role="tab" data-tab="control" class="tab" aria-label="Control Center">
+              <svg class="s" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Control</span>
+            </button>
             <button role="tab" data-tab="apps" class="tab" aria-label="Apps">
               <svg class="s" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Apps</span>
             </button>
@@ -215,12 +218,48 @@
             <button role="tab" data-tab="system" class="tab" aria-label="System">
               <svg class="s" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>System</span>
             </button>
+            <button role="tab" data-tab="note" class="tab" aria-label="Mini Note">
+              <svg class="s" viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 3h9l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7.5 12.5h7M7.5 16h4.5"/></svg><span>Mini Note</span>
+            </button>
+            <button role="tab" data-tab="clip" class="tab" aria-label="Clipboard">
+              <svg class="s" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M8.5 11h7M8.5 15h4"/></svg><span>Clipboard</span>
+            </button>
+            <button role="tab" data-tab="water" class="tab" aria-label="Water">
+              <svg class="s" viewBox="0 0 24 24"><path d="M12 2.7S6 9.3 6 14a6 6 0 0 0 12 0c0-4.7-6-11.3-6-11.3Z"/></svg><span>Water</span>
+            </button>
+            <button role="tab" data-tab="notif" class="tab" aria-label="Notifications">
+              <svg class="s" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span>Notifications</span>
+            </button>
+            <button role="tab" data-tab="mixer" class="tab" aria-label="Volume Mixer">
+              <svg class="s" viewBox="0 0 24 24"><path d="M5 21v-6M5 11V3M12 21v-9M12 8V3M19 21v-4M19 13V3"/><path d="M2 14h6M9 8h6M16 16h6"/></svg><span>Volume Mixer</span>
+            </button>
           </nav>
           <div class="clock">
             <button class="gear bell" id="open-news" title="News from Fadaa" aria-label="News from Fadaa"><svg class="s" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><i class="bell-dot"></i></button>
             <button class="gear" id="open-settings" title="Settings" aria-label="Settings"><svg class="s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
             <span class="wx-mini" id="wx-mini" hidden><svg class="s" viewBox="0 0 24 24"></svg><b></b></span>
             <span class="clock-time"><b id="x-clock"></b><span id="x-date"></span></span>
+          </div>
+        </header>
+        <!-- Horizon: a quiet status line, the page's own title, and the pager at the foot.
+             Empty slots here; views/shell.js moves the real controls into whichever layout is on,
+             so the clock, the bell, the gear and the pager each exist exactly once. -->
+        <header class="sh" hidden>
+          <div class="sh-status">
+            <span class="sh-batt" id="sh-batt" hidden><svg class="s" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 10.5v3"/></svg><b></b></span>
+            <span class="sh-slot" id="sh-when"></span>
+            <span class="sh-slot" id="sh-wx"></span>
+          </div>
+          <div class="sh-title">
+            <span class="sh-side">
+              <button class="sh-nav" id="pg-prev" aria-label="Previous page" title="Previous"><svg class="s" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+              <span class="sh-slot" id="sh-bell"></span>
+            </span>
+            <h2 class="sh-name" id="pg-name"></h2>
+            <span class="sh-side">
+              <span class="sh-slot" id="sh-gear"></span>
+              <button class="sh-nav" id="pg-next" aria-label="Next page" title="Next"><svg class="s" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+            </span>
           </div>
         </header>
 
@@ -457,6 +496,33 @@
           </div>
         </section>
 
+        <section id="v-control" class="view" role="tabpanel">
+          <div class="cc">
+            <div class="ctl-top">
+              <div class="ctl-tiles" id="ctl-radios"></div>
+              <div class="ctl-pwr">
+                <button class="ctl-pwr-btn" id="ctl-pwr-btn" aria-haspopup="true" aria-expanded="false" aria-controls="ctl-power">
+                  <svg class="s" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>
+                  <span>Power</span>
+                  <svg class="s caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="ctl-menu" id="ctl-power" role="menu" hidden></div>
+              </div>
+            </div>
+            <div class="ctl-levels">
+              <div class="ctl-lv">
+                <svg class="s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg>
+                <div id="ctl-bri" class="slider" role="slider" aria-label="Brightness" aria-valuemin="0" aria-valuemax="100"><b class="fill"><i class="knob"></i></b></div>
+                <b id="ctl-bri-val">0%</b>
+              </div>
+              <div class="ctl-lv">
+                <svg class="s" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+                <div id="ctl-vol" class="slider" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><b class="fill"><i class="knob"></i></b></div>
+                <b id="ctl-vol-val">0%</b>
+              </div>
+            </div>
+          </div>
+        </section>
         <section id="v-system" class="view" role="tabpanel">
           <div class="sys">
             <div class="card wx" id="wx-card">
@@ -497,6 +563,68 @@
             </div>
           </div>
         </section>
+
+        <!-- MINI NOTE -->
+        <section id="v-note" class="view" role="tabpanel">
+          <div class="nt">
+            <div class="nt-list">
+              <div class="nt-bar">
+                <input id="nt-find" class="nt-find" type="search" placeholder="Search notes" aria-label="Search notes">
+                <button id="nt-new" class="nt-new" title="New note" aria-label="New note"><svg class="s" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+              </div>
+              <div id="nt-items" class="nt-items" role="listbox" aria-label="Notes"></div>
+            </div>
+            <div class="nt-edit">
+              <textarea id="nt-text" class="nt-text" dir="auto" placeholder="Write something. It saves as you type." aria-label="Note"></textarea>
+              <div class="nt-foot">
+                <span id="nt-when" class="nt-when"></span>
+                <button id="nt-pin" class="nt-act" title="Pin" aria-label="Pin"><svg class="s" viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l-1 7 4 3H6l4-3-1-7Z"/></svg></button>
+                <button id="nt-del" class="nt-act" title="Delete" aria-label="Delete"><svg class="s" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- CLIPBOARD -->
+        <section id="v-clip" class="view" role="tabpanel">
+          <div class="cb">
+            <div class="cb-bar">
+              <input id="cb-find" class="nt-find" type="search" placeholder="Search what you copied" aria-label="Search clipboard">
+              <button id="cb-clear" class="nt-act" title="Clear history" aria-label="Clear history"><svg class="s" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+            </div>
+            <div id="cb-items" class="cb-items"></div>
+          </div>
+        </section>
+
+        <!-- WATER -->
+        <section id="v-water" class="view" role="tabpanel">
+          <div class="wt">
+            <div class="wt-gauge" aria-hidden="true"><b id="wt-fill"></b><span id="wt-pct">0%</span></div>
+            <div class="wt-mid">
+              <div class="wt-count"><b id="wt-n">0</b><span id="wt-goal">of 8 glasses</span></div>
+              <div id="wt-pips" class="wt-pips"></div>
+            </div>
+            <div class="wt-side">
+              <button id="wt-drink" class="wt-drink"><svg class="s" viewBox="0 0 24 24"><path d="M12 2.7S6 9.3 6 14a6 6 0 0 0 12 0c0-4.7-6-11.3-6-11.3Z"/></svg><span>Drink</span></button>
+              <button id="wt-undo" class="nt-act wt-undo" title="Undo a glass" aria-label="Undo a glass"><svg class="s" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 3 6.7M3 7v5h5"/></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- NOTIFICATIONS -->
+        <section id="v-notif" class="view" role="tabpanel">
+          <div class="nf">
+            <div id="nf-items" class="nf-items"></div>
+          </div>
+        </section>
+
+        <!-- VOLUME MIXER -->
+        <section id="v-mixer" class="view" role="tabpanel">
+          <div class="mx">
+            <div id="mx-items" class="mx-items"></div>
+          </div>
+        </section>
+        <div class="pg-dock" id="pg-dock"></div>
       </div>
     </div>
   
@@ -564,6 +692,13 @@
   <script src="views/smartclip.js"></script>
   <script src="views/nova.js"></script>
   <script src="views/scene.js"></script>
+  <script src="views/control.js"></script>
+  <script src="views/shell.js"></script>
+  <script src="views/note.js"></script>
+  <script src="views/clipboard.js"></script>
+  <script src="views/waterpage.js"></script>
+  <script src="views/notifs.js"></script>
+  <script src="views/mixer.js"></script>
   <script src="views/water.js"></script>
   <script src="views/ready.js"></script>
 </body>

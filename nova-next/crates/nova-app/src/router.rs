@@ -444,6 +444,67 @@ pub fn handle(app: &Rc<RefCell<App>>, msg: Msg, src: Src) {
         }
         "prayer-snapshot" => app.borrow().prayer.snapshot(),
         "net-get" => app.borrow().network.snapshot(),
+        // --- Control Center (views/control.js) ---
+        // What the radio tiles should show. A kind the machine has no radio for is left out of
+        // the answer entirely, and the panel then draws no tile for it.
+        // The hotspot is read here too, under the same rule: it is a switch like the other two,
+        // and a machine that cannot share its connection simply has no key in the answer.
+        // This used to run on the UI thread because reading two radios is quick. Reading the
+        // tethering manager is not always quick — it talks to the connection profile and the
+        // adapter — so the whole thing moved to the pool.
+        "control-radios" => {
+            later(app, id, move || {
+                let mut out = serde_json::Map::new();
+                for (key, kind) in [("wifi", nova_sys::radios::Kind::WiFi), ("bluetooth", nova_sys::radios::Kind::Bluetooth)] {
+                    if let Some(on) = nova_sys::radios::state(kind) {
+                        out.insert(key.to_string(), json!(on));
+                    }
+                }
+                if let Some(on) = nova_sys::tether::state() {
+                    out.insert("hotspot".to_string(), json!(on));
+                }
+                Value::Object(out)
+            });
+            return;
+        }
+        // Setting can block on a slow Bluetooth stack, and bringing a soft AP up takes seconds,
+        // so it goes to the pool.
+        "control-radio-set" => {
+            let on = args.get(1).and_then(Value::as_bool).unwrap_or(false);
+            if arg0.as_str() == Some("hotspot") {
+                later(app, id, move || json!(nova_sys::tether::set(on)));
+                return;
+            }
+            let Some(kind) = arg0.as_str().and_then(nova_sys::radios::Kind::from_str) else { return };
+            later(app, id, move || json!(nova_sys::radios::set(kind, on)));
+            return;
+        }
+        // Only ever reached from a click the user just made: nothing in the island calls this on
+        // its own, and the grave ones are confirmed in the panel before they get here.
+        "control-power" => {
+            let Some(action) = arg0.as_str().and_then(nova_sys::power::Action::from_str) else { return };
+            later(app, id, move || json!(nova_sys::power::run(action)));
+            return;
+        }
+        // --- volume mixer (views/mixer.js) ---
+        // Walking the session list means COM-activating the endpoint, which can stall while the
+        // audio stack is busy, so all three go to the pool rather than the UI thread.
+        "mixer-list" => {
+            later(app, id, || nova_sys::mixer::list());
+            return;
+        }
+        "mixer-set" => {
+            let Some(pid) = arg0.as_u64().and_then(|p| u32::try_from(p).ok()) else { return };
+            let level = args.get(1).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+            later(app, id, move || json!(nova_sys::mixer::set(pid, level)));
+            return;
+        }
+        "mixer-mute" => {
+            let Some(pid) = arg0.as_u64().and_then(|p| u32::try_from(p).ok()) else { return };
+            let on = args.get(1).and_then(Value::as_bool).unwrap_or(false);
+            later(app, id, move || json!(nova_sys::mixer::mute(pid, on)));
+            return;
+        }
         // --- apps (icons are made on a worker thread) ---
         "apps-list" => {
             let a = app.borrow().apps.clone();

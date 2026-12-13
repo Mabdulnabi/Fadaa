@@ -149,6 +149,12 @@ const DIM_JS: &str = "(on => { let s = document.getElementById('nova-dim'); if (
 /// for Arabic) and the toast stays until it has been read. A click, or "Open", opens the app.
 /// The look is added from here, so the page files stay as they are.
 const APP_NOTIFY_JS: &str = r#"(n => {
+  /* Do Not Disturb stops the interruption, not the record: the notification is still delivered
+     to the Notifications tab by its own feed, and only the toast — the thing that appears over
+     what you are doing — is dropped. Gated here rather than inside showToast because the lines
+     below go on to reach into the toast that showToast just built; an early return in there
+     would leave them editing whatever toast happened to be on screen. */
+  if ((window.novaFocusMode || 'normal') !== 'normal') return;
   if (!document.getElementById('nova-appnote')) {
     const s = document.createElement('style');
     s.id = 'nova-appnote';

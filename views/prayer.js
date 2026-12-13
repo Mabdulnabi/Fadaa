@@ -16,6 +16,27 @@
 
   // the bell and the Settings window share one switch (prayerAlerts)
   let alertsOn = true;
+
+  /* Per-prayer state, kept in the generic store rather than in features.rs: `prayerAlerts` is
+     one boolean and these are six, and neither of them is a setting the Settings window shows.
+     `muted` is which prayers give no reminder; `done` is which ones you have marked as prayed.
+     Both are read once at startup and written on change. */
+  let muted = new Set();
+  let done = { date: '', keys: new Set() };
+  /* How long after the call the island keeps saying "now". Ten minutes is the same window the
+     reminder already uses, so the card and the toast agree about what "now" means. */
+  const ADHAN_MIN = 10;
+  let snoozeUntil = 0;
+  const saveMuted = () => bridge.store?.set?.('prayer', 'muted', [...muted]);
+  const saveDone = () => bridge.store?.set?.('prayer', 'done', { date: done.date, keys: [...done.keys] });
+  Promise.resolve(bridge.store?.get?.('prayer', 'muted')).then((v) => {
+    if (Array.isArray(v)) { muted = new Set(v); emitPrayer(); }
+  }).catch(() => {});
+  Promise.resolve(bridge.store?.get?.('prayer', 'done')).then((v) => {
+    // a tick mark is about today; yesterday's is not worth keeping
+    if (v && Array.isArray(v.keys)) { done = { date: v.date || '', keys: new Set(v.keys) }; emitPrayer(); }
+  }).catch(() => {});
+
   const showBell = () => bell.classList.toggle('on', alertsOn);
   showBell();
   window.addEventListener('island:features', (e) => {
@@ -26,6 +47,7 @@
     alertsOn = !alertsOn;
     showBell();
     bridge.setFeatures({ prayerAlerts: alertsOn });
+    if (window.islandPrayer) emitPrayer();
   });
 
   const pad = (n) => String(n).padStart(2, '0');
@@ -53,6 +75,16 @@
       return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', ...(zone ? { timeZone: zone } : {}) });
     } catch {
       return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+  };
+  /* 24-hour, for the panel. "5:09" with the AM/PM dropped to save room is genuinely ambiguous
+     — Maghrib at 4:56 and Fajr at 5:09 read the same — and the panel has no space for the
+     suffix. The classic tab keeps the 12-hour form it has always shown. */
+  const clock24 = (d) => {
+    try {
+      return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(zone ? { timeZone: zone } : {}) }).format(d);
+    } catch {
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     }
   };
   const left = (ms) => {
@@ -110,8 +142,12 @@
         window.dispatchEvent(new CustomEvent('island:adhan', { detail: { prayer: k } }));
       }
     }
+    /* Note what this gate is below, not above: the `island:adhan` event in the loop before it
+       stays unconditional. Muting a prayer silences its toast, its chime and its scene — the
+       call to prayer itself is not something this app offers to turn off. */
     if (!alertsOn) return;
     for (const k of PRAYERS) {
+      if (muted.has(k)) continue;
       const t = at(d.today.date, d.today.times[k]);
       const diff = t - now;
       const id = `${d.today.date}-${k}`;
@@ -199,9 +235,148 @@
     if (key !== lastListKey) {
       lastListKey = key;
       renderList(d, next, now);
+      if (window.islandPrayer) emitPrayer();
     }
     remind(d, now);
   }
+
+  /* ---- the whole page's state, for the Horizon panel (ui/src/pages/Prayer.jsx) ----
+   *
+   * Read-only, and that is the point. Everything with an effect — the reminders, the adhan
+   * event, the chime, the scene, the ten-minutes-before toast — stays in this file and keeps
+   * running whichever panel is on screen. The React page reimplementing any of it would fire
+   * the adhan twice.
+   *
+   * It is also where the time arithmetic stays. `at()` turns "HH:MM" in the location's zone
+   * into a real moment, which matters because the PC may be somewhere else entirely; a second
+   * copy of that in the panel could disagree with the one that decides when to call the adhan,
+   * and a prayer page that shows a different time from the call is the worst thing this app
+   * could do.
+   *
+   * Computed on demand rather than pushed every second: the countdown changes every tick and
+   * the panel is usually closed, so the panel asks when it is looking.
+   *
+   * WIDE is added by a build patch (nova-assets/build.rs) and is absent from the file as it sits
+   * in the repository, so the labels fall back to the plain names when it is not there. */
+  const label = (k) => (typeof WIDE !== 'undefined' ? WIDE : NAMES)[k];
+
+  window.islandPrayer = () => {
+    const d = days();
+    if (!d) return null;
+    const now = new Date();
+    const next = nextPrayer(d, now);
+    const order = isRamadan(d) && d.today.times.imsak ? ['imsak', ...ORDER] : ORDER;
+    const rows = order.map((k) => {
+      const t = at(d.today.date, d.today.times[k]);
+      /* Compared as moments, not as dates. `at()` is deterministic, so today's fajr and
+         tomorrow's fajr are simply different numbers — which sidesteps the question of whose
+         calendar day to compare in, the PC's or the location's. (The rest of this file answers
+         that with placeYmd, which a build patch adds and the repository file does not have.) */
+      const isNext = !!next && next.key === k && +next.time === +t;
+      return {
+        key: k,
+        name: label(k),
+        time: clock(t),
+        t24: clock24(t),
+        // sunrise and imsak are markers in the day, not prayers; they are drawn quieter
+        marker: k === 'sunrise' || k === 'imsak',
+        iftar: k === 'maghrib' && isRamadan(d),
+        /* Where it sits in the day, for the timeline. Taken straight off the "HH:MM" string
+           because that IS minutes from midnight in the location's own zone — converting it to
+           a moment and back would only risk landing on the wrong side of a day boundary. */
+        min: (() => { const [h, mi] = d.today.times[k].split(':').map(Number); return h * 60 + mi; })(),
+        state: isNext ? 'next' : t <= now ? 'past' : '',
+        // markers are not prayed and not reminded, so they carry neither control
+        muted: muted.has(k),
+        done: done.keys.has(k),
+      };
+    });
+    let ramadanLine = null;
+    if (isRamadan(d) && d.today.times.imsak) {
+      const imsak = at(d.today.date, d.today.times.imsak);
+      const iftar = at(d.today.date, d.today.times.maghrib);
+      const toIftar = now >= imsak && now < iftar;
+      const target = toIftar ? iftar
+        : now < imsak ? imsak
+        : d.tomorrow?.times?.imsak ? at(d.tomorrow.date, d.tomorrow.times.imsak) : null;
+      if (target) ramadanLine = { name: toIftar ? 'الإفطار' : 'الإمساك', time: clock(target), left: left(target - now) };
+    }
+    // a new day clears yesterday's ticks, whether or not anything wrote them away
+    if (done.date !== d.today.date) done = { date: d.today.date, keys: new Set() };
+    /* The call happening right now, if one is: within the window, not already marked prayed,
+       and not snoozed. This is a reading of the same clock `remind()` uses, not a second
+       schedule — nothing here decides when the adhan is, only whether to say so. */
+    let adhan = null;
+    for (const k of PRAYERS) {
+      const t = at(d.today.date, d.today.times[k]);
+      const age = now - t;
+      if (age >= 0 && age < ADHAN_MIN * 60000 && !done.keys.has(k) && now >= snoozeUntil) {
+        adhan = { key: k, name: label(k), time: clock(t), t24: clock24(t), muted: muted.has(k) };
+      }
+    }
+    const mark = (k) => (d.today.times[k] ? { name: NAMES[k], time: clock(at(d.today.date, d.today.times[k])), t24: clock24(at(d.today.date, d.today.times[k])) } : null);
+    return {
+      adhan,
+      // the two that bracket the day but are not prayed, shown on the card rather than the list
+      imsak: mark('imsak'),
+      sunrise: mark('sunrise'),
+      city: data?.city || '',
+      method: d.today.method || '',
+      hijri: d.today.hijri || '',
+      // the same scale for the "now" marker: the clock where the times are, not where the PC is
+      nowMin: (() => {
+        try {
+          const p = new Intl.DateTimeFormat('en-US', { hourCycle: 'h23', hour: 'numeric', minute: 'numeric', ...(zone ? { timeZone: zone } : {}) })
+            .formatToParts(now).reduce((o, x) => (o[x.type] = Number(x.value), o), {});
+          return p.hour * 60 + p.minute;
+        } catch { return now.getHours() * 60 + now.getMinutes(); }
+      })(),
+      alerts: alertsOn,
+      ramadan: ramadanLine,
+      next: next && {
+        /* How far through the gap you are, for the ring. Measured from the prayer before it,
+           not from midnight: the ring is "how much of this wait is gone", and the wait starts
+           at the last call. Before Fajr the previous one is yesterday's Isha, which is not in
+           today's table — today's Isha minus a day is within a minute or two of it and the
+           ring is a picture, not a clock. */
+        frac: (() => {
+          let prev = null;
+          for (const k of PRAYERS) { const t = at(d.today.date, d.today.times[k]); if (t <= now) prev = t; }
+          if (!prev) prev = new Date(at(d.today.date, d.today.times.isha) - 864e5);
+          const span = next.time - prev;
+          return span > 0 ? Math.min(1, Math.max(0, (now - prev) / span)) : 0;
+        })(),
+        key: next.key,
+        name: label(next.key),
+        time: clock(next.time),
+        t24: clock24(next.time),
+        // today's entry for this prayer is the same moment; tomorrow's fajr is not
+        today: +next.time === +at(d.today.date, d.today.times[next.key]),
+        left: left(next.time - now),
+      },
+      rows,
+    };
+  };
+  window.islandPrayerSnooze = (min = 5) => {
+    snoozeUntil = Date.now() + min * 60000;
+    emitPrayer();
+  };
+  window.islandPrayerMute = (k, on) => {
+    if (on) muted.add(k); else muted.delete(k);
+    saveMuted();
+    emitPrayer();
+  };
+  window.islandPrayerDone = (k, on) => {
+    if (on) done.keys.add(k); else done.keys.delete(k);
+    saveDone();
+    emitPrayer();
+  };
+
+  /* Fired when the data itself changes, not every second: the panel reads the countdown on its
+     own clock, and an event a second with nothing listening is a second of nothing. */
+  // a declaration, not a const: it is called from the bell handler and from tick(), both of
+  // which appear above this line, and a const would put it in the temporal dead zone for them
+  function emitPrayer() { window.dispatchEvent(new CustomEvent('island:prayer')); }
 
   // for the morning card: the next prayer as text
   window.nextPrayerText = () => {

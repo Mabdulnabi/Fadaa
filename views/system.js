@@ -67,7 +67,9 @@
       clipList.innerHTML = '<div class="clip-empty">Copied text shows up here</div>';
       return;
     }
-    clips.forEach((text, i) => {
+    // same shape note as views/clipboard.js: entries are objects, not strings
+    clips.forEach((c, i) => {
+      const text = String(c?.text ?? c ?? '');
       const b = document.createElement('button');
       b.className = 'clip-item';
       b.dir = 'auto';
