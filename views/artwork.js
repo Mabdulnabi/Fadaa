@@ -54,15 +54,43 @@
 
   const enc = encodeURIComponent;
 
+  /* Folded so two spellings of one name meet: Arabic marks dropped, the alef and ya and ta
+   * marbuta written one way, and everything that is not a letter thrown out. */
+  const fold = (x) => (x || '')
+    .toLowerCase()
+    .replace(/[ً-ٰٟ]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[^a-z0-9؀-ۿ]+/g, '');
+
+  /* The catalogues answer a loose query loosely: searching Apple for أم كلثوم دارت الأيام
+   * offers back Cairokee's "Kan Lak Ma'aya (feat. Umm Kulthum)" -- a real record, with a real
+   * cover, of a different song. Taking the first answer with a picture is how you end up
+   * showing that cover over Umm Kulthum with complete confidence.
+   *
+   * So the record has to name the song. The artist alone cannot vouch for it: the same search
+   * also offers "Umm Kulthum - Lesa Faker", which is the right singer and the wrong record.
+   * A cover that cannot be tied to the title is not shown at all -- the empty square was at
+   * least honest. */
+  const names = (candidate, title) => {
+    const c = fold(candidate);
+    const t = fold(title);
+    return !!c && !!t && (t.includes(c) || c.includes(t));
+  };
+
   // Apple's search answers with a 100px cover; the same URL serves 600 if you ask it to.
-  async function search(term) {
+  async function search(term, title) {
     const it = await json(`https://itunes.apple.com/search?term=${enc(term)}&entity=song&limit=3`);
-    const hit = (it?.results || []).find((r) => r && r.artworkUrl100);
-    if (hit) return hit.artworkUrl100.replace('100x100bb', '600x600bb');
+    for (const r of it?.results || []) {
+      if (r?.artworkUrl100 && names(r.trackName, title)) {
+        return r.artworkUrl100.replace('100x100bb', '600x600bb');
+      }
+    }
     const dz = await json(`https://api.deezer.com/search?q=${enc(term)}&limit=3`);
     for (const d of dz?.data || []) {
       const c = d?.album?.cover_xl || d?.album?.cover_big || d?.album?.cover_medium;
-      if (c) return c;
+      if (c && names(d.title, title)) return c;
     }
     return null;
   }
@@ -82,9 +110,9 @@
         const n = window.islandTrackName ? window.islandTrackName(artist, title) : { artist, title };
         const term = `${n.artist ? `${n.artist} ` : ''}${n.title}`.trim();
         if (!term) return null;
-        let url = await search(term);
+        let url = await search(term, n.title);
         // the artist may be a channel that is in no catalogue; the song's own name is not
-        if (!url && n.artist && n.title.length >= 2) url = await search(n.title);
+        if (!url && n.artist && n.title.length >= 2) url = await search(n.title, n.title);
         if (!url) { misses.set(key, Date.now()); return null; }
         const r = await bridge.store?.image?.(url);
         if (!r || r.error || !r.data) { misses.set(key, Date.now()); return null; }

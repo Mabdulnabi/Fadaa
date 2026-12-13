@@ -797,8 +797,21 @@ $('#vol-btn').addEventListener('click', () => {
   bridge.mediaCmd('mute');
 });
 
+/* Anything under the cursor that can actually be scrolled keeps its wheel. The three classes
+ * named here are the classic island's own lists; asking the element instead of naming it covers
+ * the React panel too -- the words of a song were being scrolled by turning the volume up. */
+function scrollable(target) {
+  for (let n = target; n && n !== island; n = n.parentElement) {
+    if (n.scrollHeight > n.clientHeight + 1) {
+      const o = getComputedStyle(n).overflowY;
+      if (o === 'auto' || o === 'scroll') return true;
+    }
+  }
+  return false;
+}
+
 island.addEventListener('wheel', (e) => {
-  if (e.target.closest('.picker-list, .clip-list, .shelf-items') || state.vol === null) return;
+  if (e.target.closest('.picker-list, .clip-list, .shelf-items') || scrollable(e.target) || state.vol === null) return;
   e.preventDefault();
   // proportional to the scroll distance: one mouse notch ≈ 3%, touchpads move in fine steps
   const perPx = e.deltaMode === 1 ? 0.01 : 0.0003;
