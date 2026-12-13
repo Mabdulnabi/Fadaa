@@ -539,6 +539,17 @@ pub fn handle(app: &Rc<RefCell<App>>, msg: Msg, src: Src) {
             });
             Value::Null
         }
+        // bring the window of whatever is playing to the front. apps-launch cannot do this:
+        // it resolves an id against the launcher catalogue, and the media feed knows the
+        // process ("PotPlayerMini64.exe"), which is in no catalogue. The exe goes in as the id
+        // as well, because an empty id matches any window that has no AUMID of its own.
+        "media-open" => {
+            let exe = arg0.as_str().unwrap_or("").to_string();
+            if !exe.is_empty() {
+                std::thread::spawn(move || { nova_sys::appwin::focus(&exe, &exe); });
+            }
+            Value::Null
+        }
         "apps-launch" => {
             let a = app.borrow().apps.clone();
             let fresh = args.get(1).and_then(Value::as_bool).unwrap_or(false);

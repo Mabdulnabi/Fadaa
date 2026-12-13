@@ -28,7 +28,6 @@
   // anything to say. This is only the worst case -- auto stops at the first good answer, so a
   // longer budget costs nothing when one of them is quick.
   const FAST_MS = 900;    // how long a good answer waits for a better one
-  const SLOW_MS = 2500;   // how long the round waits once something has answered
   const MISS_MS = 5 * 60 * 1000; // a miss is forgotten this soon: the words may appear later
 
   /* ---------- text ---------- */
@@ -39,7 +38,12 @@
 
   function cleanTitle(s) {
     if (!s) return '';
+    // A YouTube title is written to be clicked, not matched: emoji, hashtags and furniture are
+    // all in there. "\u0623\u0645 \u0643\u0644\u062b\u0648\u0645 \ud83c\udf39 \u062f\u0627\u0631\u062a \u0627\u0644\u0623\u064a\u0627\u0645 \ud83c\udfbc #hum" has to become
+    // "\u0623\u0645 \u0643\u0644\u062b\u0648\u0645 \u062f\u0627\u0631\u062a \u0627\u0644\u0623\u064a\u0627\u0645" before any library will recognise it.
     let t = String(s).replace(JUNK, '');
+    t = t.replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F]/gu, ' ');
+    t = t.replace(/(?:^|\s)#[^\s#]+/g, ' ');
     t = t.replace(/\s*[-–—]\s*topic\s*$/i, '');
     t = t.replace(/\s*\|.*$/, '');
     t = t.replace(/\s*(?:feat\.?|ft\.?|featuring)\s+[^([]*$/i, '');
@@ -80,6 +84,34 @@
       if (score > bestScore) { bestScore = score; best = it; }
     }
     return best;
+  }
+
+  /* A browser hands Windows the video's title and the channel's name, so a song usually
+   * arrives as one string -- "Queen - Bohemian Rhapsody" -- with no artist at all, and every
+   * provider searching for a track by that name finds nothing. Splitting it is the difference
+   * between lyrics working on YouTube and not working at all.
+   *
+   * When there is already an artist, the split is only used to drop it from the title; the
+   * artist the player gave is better than one guessed from punctuation. */
+  function normalize(rawArtist, rawTitle) {
+    let artist = cleanArtist(rawArtist);
+    let title = cleanTitle(rawTitle) || rawTitle || '';
+    if (title.includes(' - ')) {
+      const bits = title.split(' - ');
+      if (bits.length >= 2) {
+        const left = bits[0].trim();
+        const right = bits.slice(1).join(' - ').trim();
+        if (!artist) {
+          artist = left;
+          title = cleanTitle(right) || right;
+        } else if (artist.toLowerCase() === left.toLowerCase()) {
+          title = cleanTitle(right) || right;
+        } else if (artist.toLowerCase() === right.toLowerCase()) {
+          title = cleanTitle(left) || left;
+        }
+      }
+    }
+    return { artist, title };
   }
 
   /* ---------- formats ---------- */
@@ -255,7 +287,7 @@
   P.lrclib = {
     id: 'lrclib',
     name: 'LRCLIB',
-    async get(artist, title) {
+    async get(artist, title, durSec) {
       const h = { 'User-Agent': 'Fadaa (https://github.com/Mabdulnabi/Fadaa)' };
       const take = (d) => {
         if (!d) return null;
@@ -269,8 +301,28 @@
       const hit = take(one);
       if (hit) return hit;
       const many = await json(`https://lrclib.net/api/search?track_name=${enc(title)}&artist_name=${enc(artist)}`, h);
-      if (!Array.isArray(many)) return null;
-      for (const c of many.slice(0, 5)) {
+      if (Array.isArray(many)) {
+        for (const c of many.slice(0, 5)) {
+          const r = take(c);
+          if (r) return r;
+        }
+      }
+
+      /* Field by field is exact, and exactness is the problem for anything not written in
+       * English: the catalogue romanises the track but leaves the artist alone, so "تملي معاك"
+       * by "عمرو دياب" is filed as "Tamally maak" and a track_name search never sees it. A plain
+       * query does find it.
+       *
+       * Nothing in that answer proves it is the right song, though, so it is only accepted on
+       * the duration -- within eight seconds of what is playing -- or on a name that still
+       * looks like the one we asked for. Without one of the two this would hand back the
+       * confident wrong lyric, which is worse than none. */
+      const loose = await json(`https://lrclib.net/api/search?q=${enc(`${artist} ${title}`.trim())}`, h);
+      if (!Array.isArray(loose)) return null;
+      for (const c of loose.slice(0, 8)) {
+        const d = Number(c.duration) || 0;
+        const fits = durSec > 0 && d > 0 ? Math.abs(d - durSec) <= 8 : near(c.name || c.trackName, title);
+        if (!fits) continue;
         const r = take(c);
         if (r) return r;
       }
@@ -343,52 +395,64 @@
     }
   }
 
-  /* Runs a round together and takes the first answer good enough to stop for. A provider that
-   * answers fast but poorly should not win over one that is a moment slower and right, so a usable
-   * answer still waits FAST_MS for a better one — and the whole round gives up waiting at SLOW_MS. */
+  /* Asks every library at once and takes the first answer worth stopping for.
+   *
+   * The waiting is the whole design. Resolving on the first answer would hand back a plain
+   * lyric from a fast library while a word-synced one was 200ms behind it, so a usable answer
+   * still waits FAST_MS for a better one, and a word-synced answer stops the round at once
+   * because nothing beats it.
+   *
+   * What it must NOT do is give up on the clock alone. An earlier version started a 2.5s timer
+   * when the round opened, which on a cold connection fired before any of the China-hosted
+   * libraries had answered and reported "not found" while they were still running. The only
+   * bound now is CALL_MS per library. */
   async function round(list, artist, title, durSec, good) {
     const settled = [];
     const runs = list.map((p) => call(p, artist, title, durSec).then((r) => { settled.push(r); return r; }));
-    const started = Date.now();
     let chosen = null;
 
     await new Promise((done) => {
       let left = runs.length;
       let timer = null;
-      const finish = () => { clearTimeout(timer); done(); };
+      let finished = false;
+      const finish = () => { if (finished) return; finished = true; clearTimeout(timer); done(); };
       runs.forEach((r) => r.then((x) => {
         left -= 1;
         if (x.result && good(x.result)) {
-          if (!chosen) chosen = x.result;
-          if (wordish(x.result)) return finish();
-          if (!timer) timer = setTimeout(finish, Math.max(0, FAST_MS - (Date.now() - started)));
+          if (!chosen || better(x.result, chosen)) chosen = x.result;
+          if (wordish(chosen)) return finish();
+          // the first good answer opens a short window for a better one, and no longer
+          if (!timer) timer = setTimeout(finish, FAST_MS);
         }
         if (left === 0) finish();
       }));
-      setTimeout(finish, SLOW_MS);
     });
 
     return { chosen, settled };
   }
 
+  // more lines, and timed over untimed: that is the whole of what "better" means here
+  function better(a, b) {
+    const rank = (r) => (r.synced && ok(r.lines) ? 2 : ok(r.lines) || r.plainLyrics ? 1 : 0);
+    const ra = rank(a);
+    const rb = rank(b);
+    return ra !== rb ? ra > rb : (a.lines?.length || 0) > (b.lines?.length || 0);
+  }
+
+  /* Every library at the same time, not in stages. Staging them -- the word-synced three, then
+   * the other two, then LRCLIB -- is tidier and slower, and the slow part is the network, so
+   * running them together costs nothing and usually answers in the time the quickest takes. */
   async function auto(artist, title, durSec) {
-    // the three that carry per-word timing first, and only a synced answer counts here
-    const first = await round([P.betterlyrics, P.kugou, P.netease], artist, title, durSec, (r) => r.synced && ok(r.lines));
-    if (first.chosen) return { lyrics: first.chosen, failed: false };
+    const all = [P.betterlyrics, P.kugou, P.netease, P.lrclib, P.qqmusic, P.genius];
+    const r = await round(all, artist, title, durSec, (x) => x.synced && ok(x.lines));
+    if (r.chosen) return { lyrics: r.chosen, failed: false };
 
-    // then the two that may only have the words
-    const extra = await round([P.qqmusic, P.genius], artist, title, durSec, (r) => ok(r.lines) || !!r.plainLyrics);
-    if (extra.chosen) return { lyrics: extra.chosen, failed: false };
+    // nothing came back with timings: take the fullest of whatever did answer
+    const rest = r.settled.map((s) => s.result).filter((x) => x && (ok(x.lines) || x.plainLyrics || x.instrumental));
+    rest.sort((a, b) => ((b.plainLyrics || '').length - (a.plainLyrics || '').length));
+    if (rest.length) return { lyrics: rest[0], failed: false };
 
-    const late = first.settled.map((s) => s.result).find((r) => r && (ok(r.lines) || r.plainLyrics));
-    if (late) return { lyrics: late, failed: false };
-
-    // LRCLIB last: it is the most likely to have something and the least likely to have it synced
-    const last = await call(P.lrclib, artist, title, durSec);
-    if (last.result && (ok(last.result.lines) || last.result.plainLyrics || last.result.instrumental)) {
-      return { lyrics: last.result, failed: false };
-    }
-    return { lyrics: null, failed: [...first.settled, ...extra.settled, last].some((s) => s.failed) };
+    return { lyrics: null, failed: r.settled.some((s) => s.failed) };
   }
 
   /* ---------- state ---------- */
@@ -460,8 +524,7 @@
       if (last) { last = ''; token++; state = { status: 'idle', lines: [], plain: '', synced: false, provider: '', providerName: '', instrumental: false, title: '', artist: '' }; emit(); }
       return;
     }
-    const title = cleanTitle(m.title) || m.title;
-    const artist = cleanArtist(m.artist || '');
+    const { artist, title } = normalize(m.artist || '', m.title);
     const id = `${artist} - ${title}`;
     if (id === last) return;
     last = id;

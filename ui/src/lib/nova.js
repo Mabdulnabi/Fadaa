@@ -96,6 +96,9 @@ export const bridge = {
   /* ---- the two levels renderer.js owns ---- */
   levels: () => (typeof window !== 'undefined' && window.islandLevels ? window.islandLevels() : { bright: -1, hasBright: false, vol: 0, muted: false }),
   setVolume: (v) => window.islandSetVolume?.(v),
+
+  // brings the window of whatever is playing to the front
+  mediaOpen: (exe) => window.nova?.mediaOpen?.(exe),
   setBrightness: (v) => window.islandSetBrightness?.(v),
   onLevels: (fn) => onWindow('island:levels', fn),
 

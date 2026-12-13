@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Music, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import {
+  Check, ChevronDown, Clock3, ExternalLink, ListMusic, Music, Pause,
+  PictureInPicture2, Play, Quote, Radio, RefreshCw, SkipBack, SkipForward,
+  Volume1, Volume2, VolumeX,
+} from 'lucide-react';
 import bridge from '../lib/nova';
 import Slider from '../ui/Slider';
 
-/* What is playing, and the controls for it.
+/* What is playing, the app playing it, and its words.
  *
- * Two things here are not as simple as they look.
+ * Three things here are not as simple as they look.
  *
  * The position. The feed arrives every half second or so, which is nowhere near often enough for
  * a bar that has to look like it is moving. So the reported position is treated as a reading at
@@ -15,7 +19,11 @@ import Slider from '../ui/Slider';
  * The play button. Players take around half a second to report that they started, and a button
  * that stays on "play" for half a second after you pressed it reads as a button that did not
  * work — so you press it again, and now you have paused it. It shows the new state at once and
- * holds that until the player agrees or two seconds pass. */
+ * holds that until the player agrees or two seconds pass.
+ *
+ * The lyrics. They are not fetched here. views/lyrics.js owns them, and this page reads through
+ * window.islandLyrics() and the island:lyrics event — so the island and the mini player show the
+ * same words, and changing track costs one lookup rather than one per window. */
 
 const HOLD_MS = 2000;
 
@@ -25,28 +33,59 @@ const fmt = (s) => {
   return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 };
 
+// "PotPlayerMini64.exe" -> "PotPlayer": the executable is what the feed knows, not what it is called
+const appName = (s) => String(s || '')
+  .replace(/\.exe$/i, '')
+  .replace(/(?:Mini)?\d*(?:64|32)$/i, '')
+  .replace(/[._-]+/g, ' ')
+  .trim() || 'Unknown';
+
 export default function NowPlaying() {
   const [m, setM] = useState(null);
   const [now, setNow] = useState(0);
   const at = useRef(0);
   const lock = useRef(null);
   const [seek, setSeek] = useState(null); // non-null while a thumb is down on the bar
+  const [levels, setLevels] = useState(() => bridge.levels?.() || {});
+  const [lyr, setLyr] = useState(() => window.islandLyrics?.() || null);
+  const [recent, setRecent] = useState(() => window.islandRecent?.() || []);
+  const [showLyrics, setShowLyrics] = useState(false);
+  const [menu, setMenu] = useState(false);
 
   useEffect(() => {
     const off = bridge.onMedia((next) => {
       if (!next || next.error) return;
       at.current = performance.now();
       const l = lock.current;
-      if (l && Date.now() < l.until && next.has && next.playing !== l.playing) {
-        setM({ ...next, playing: l.playing });
-      } else {
+      setM((prev) => {
+        /* The feed sends `thumb` only on the tick it changes — every later line leaves the key
+         * out entirely, and on a track change it sends "" on purpose. So the art has to be
+         * carried forward, or it appears for one frame and then disappears. renderer.js gets
+         * this for free by only ever writing to the <img> when a thumbnail arrives. */
+        const art = next.thumb === undefined ? prev?.thumb : next.thumb;
+        if (l && Date.now() < l.until && next.has && next.playing !== l.playing) {
+          return { ...next, thumb: art, playing: l.playing };
+        }
         if (l && next.playing === l.playing) lock.current = null;
-        setM(next);
-      }
+        return { ...next, thumb: art };
+      });
     });
+    const offL = bridge.onLevels?.(setLevels);
+    const onLyr = () => setLyr(window.islandLyrics?.() || null);
+    const onRec = () => setRecent(window.islandRecent?.() || []);
+    window.addEventListener('island:lyrics', onLyr);
+    window.addEventListener('island:recent', onRec);
+    onLyr();
+    onRec();
     // ~8fps: enough that the bar reads as moving, few enough that an idle island is idle
     const t = setInterval(() => setNow(performance.now()), 120);
-    return () => { off(); clearInterval(t); };
+    return () => {
+      off();
+      offL?.();
+      window.removeEventListener('island:lyrics', onLyr);
+      window.removeEventListener('island:recent', onRec);
+      clearInterval(t);
+    };
   }, []);
 
   if (!m?.has) {
@@ -70,23 +109,27 @@ export default function NowPlaying() {
     bridge.mediaCmd(c);
   };
 
-  return (
-    <div className="flex h-full w-full items-center gap-4">
-      {/* The art is the one place colour comes from on this page, so it is given real size. */}
-      <div className="h-[104px] w-[104px] shrink-0 overflow-hidden rounded-card bg-s1 ring-1 ring-inset ring-white/10">
-        {m.thumb ? (
-          <img src={`data:image/png;base64,${m.thumb}`} alt="" className="h-full w-full object-cover" />
-        ) : (
-          <div className="grid h-full w-full place-items-center text-ink-3">
-            <Music size={26} strokeWidth={1.6} />
-          </div>
-        )}
-      </div>
+  const vol = levels.muted ? 0 : (levels.vol ?? 0) / 100;
+  const VolIcon = levels.muted || !levels.vol ? VolumeX : levels.vol < 50 ? Volume1 : Volume2;
 
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-[15px] font-semibold text-white" dir="auto">{m.title || 'Unknown'}</p>
-          <p className="truncate text-[12px] text-ink-3" dir="auto">{m.artist || m.album || m.app || ''}</p>
+  return (
+    <div className="flex h-full w-full select-none gap-3">
+      {/* ---- the player ---- */}
+      <div className="flex w-[286px] shrink-0 flex-col justify-center gap-2.5">
+        <div className="flex items-center gap-3">
+          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-card bg-s1 ring-1 ring-inset ring-white/10">
+            {m.thumb ? (
+              <img src={`data:${m.thumb.startsWith('iVBOR') ? 'image/png' : 'image/jpeg'};base64,${m.thumb}`} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <div className="grid h-full w-full place-items-center text-ink-3">
+                <Music size={20} strokeWidth={1.6} />
+              </div>
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-semibold text-white" dir="auto">{m.title || 'Unknown'}</p>
+            <p className="truncate text-[12px] text-ink-3" dir="auto">{m.artist || m.album || appName(m.app)}</p>
+          </div>
         </div>
 
         {dur > 0 && (
@@ -108,6 +151,17 @@ export default function NowPlaying() {
         )}
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="Lyrics"
+            aria-pressed={showLyrics}
+            onClick={() => setShowLyrics((v) => !v)}
+            className={`grid h-9 w-9 place-items-center rounded-full transition-colors ${
+              showLyrics ? 'bg-black text-white' : 'bg-chrome text-ink-2 hover:bg-chrome-hi hover:text-white'
+            }`}
+          >
+            {showLyrics ? <Quote size={15} strokeWidth={2.2} fill="currentColor" /> : <ListMusic size={16} strokeWidth={2} />}
+          </button>
           <Tr icon={SkipBack} label="Previous" onClick={() => cmd('prev')} />
           <button
             type="button"
@@ -120,9 +174,207 @@ export default function NowPlaying() {
               : <Play size={17} strokeWidth={2.4} fill="currentColor" className="ms-0.5" />}
           </button>
           <Tr icon={SkipForward} label="Next" onClick={() => cmd('next')} />
+          <Tr icon={PictureInPicture2} label="Mini player" onClick={() => window.islandMiniPlayer?.()} />
         </div>
+
+        <Slider icon={VolIcon} value={vol} onChange={(v) => bridge.setVolume(Math.round(v * 100))} bare label="Volume" />
+      </div>
+
+      {/* ---- the panel beside it ---- */}
+      <div className="relative flex h-full min-w-0 flex-1 select-none flex-col overflow-hidden">
+        {showLyrics
+          ? <Lyrics lyr={lyr} pos={live} menu={menu} setMenu={setMenu} />
+          : <Source m={m} recent={recent} />}
       </div>
     </div>
+  );
+}
+
+/* ---- the source app, and what came before ---- */
+
+function Source({ m, recent }) {
+  return (
+    <>
+      <div className="flex shrink-0 items-center justify-between px-1 pb-2">
+        <span className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-white/50">
+          <Radio size={11} strokeWidth={2.4} /> Music app
+        </span>
+      </div>
+
+      <div className="mb-2 flex shrink-0 items-center justify-between gap-2.5 rounded-xl px-2 py-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-amber-400 text-black shadow-sm">
+            <Play size={14} strokeWidth={2.6} fill="currentColor" className="ms-0.5" />
+          </div>
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 truncate text-[12px] font-semibold text-white">
+              {appName(m.app)}
+              <i className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+            </p>
+            <p className="truncate text-[10.5px] text-white/45">Connected</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => bridge.mediaOpen(m.app)}
+          className="flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full border-[1px] border-solid border-white/10 bg-white/[0.06] px-2 text-[10px] font-medium text-white/75 transition-colors hover:bg-white/[0.12] hover:text-white"
+        >
+          Open <ExternalLink size={10} strokeWidth={2.4} />
+        </button>
+      </div>
+
+      <div className="flex shrink-0 items-center justify-between px-1 pb-2">
+        <span className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-white/50">
+          <Clock3 size={11} strokeWidth={2.4} /> Recently played
+        </span>
+      </div>
+
+      <div className="custom-scrollbar flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden pr-1">
+        {recent.length === 0 ? (
+          <p className="px-2 py-3 text-[11px] text-white/35">Nothing yet</p>
+        ) : recent.map((r) => (
+          <div key={r.id} className="relative flex select-none items-center justify-between gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-white/[0.04]">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-s1 text-ink-3">
+                <Music size={14} strokeWidth={2} />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-[11.5px] text-white/85" dir="auto">{r.title}</p>
+                <p className="truncate text-[10px] text-white/40" dir="auto">{r.artist || appName(r.app)}</p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/* ---- the words ---- */
+
+function Lyrics({ lyr, pos, menu, setMenu }) {
+  const list = useRef(null);
+  const state = lyr || { status: 'idle', lines: [], plain: '', providers: [], choice: 'auto' };
+  const current = state.synced && state.lines.length ? (window.islandLyricsAt?.(pos) ?? -1) : -1;
+
+  // keep the line being sung in view, but never fight a scroll the user is making
+  useEffect(() => {
+    const el = list.current?.querySelector('[data-on="1"]');
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [current]);
+
+  const chosen = state.providers?.find((p) => p.id === state.choice);
+  const others = (state.providers || []).filter((p) => p.id !== 'auto');
+
+  return (
+    <>
+      <div className="z-30 flex min-w-0 shrink-0 items-center justify-end gap-1.5 pb-2 pl-1.5 pr-1">
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setMenu((v) => !v)}
+            className="flex h-6 shrink-0 cursor-pointer select-none items-center gap-1 rounded-full border-[1px] border-solid border-white/10 bg-white/[0.06] px-2 text-[10px] font-medium text-white/75 transition-all hover:bg-white/[0.12] hover:text-white"
+          >
+            <span className="max-w-[96px] truncate">{state.choice === 'auto' ? 'Auto' : 'Library'}: {(chosen?.badge || 'Auto').toUpperCase()}</span>
+            <ChevronDown size={11} strokeWidth={2.4} className={`shrink-0 text-white/50 transition-transform duration-200 ${menu ? 'rotate-180' : ''}`} />
+          </button>
+
+          {menu && (
+            <div className="absolute right-0 top-full z-50 mt-1 flex max-h-[124px] w-40 max-w-[170px] flex-col gap-1 overflow-y-auto rounded-xl border-[1px] border-solid border-white/15 bg-neutral-900/[0.98] p-1 backdrop-blur-2xl">
+              {(state.providers || []).map((p) => {
+                const on = p.id === state.choice;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => { window.islandLyricsProvider?.(p.id); setMenu(false); }}
+                    className={`flex h-[26px] w-full shrink-0 cursor-pointer select-none items-center justify-between gap-1.5 rounded-lg px-2 text-left text-[10.5px] transition-colors ${
+                      on ? 'bg-white/[0.12] text-white' : 'text-white/70 hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <i className={`h-1.5 w-1.5 shrink-0 rounded-full ${on ? 'bg-emerald-400' : 'bg-transparent'}`} />
+                      <span className="truncate font-medium leading-tight">{p.name}</span>
+                    </span>
+                    {on && <Check size={11} strokeWidth={3} className="shrink-0 text-blue-400" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          aria-label="Refresh lyrics"
+          onClick={() => window.islandLyricsRefresh?.()}
+          className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-full border-[1px] border-solid border-white/10 bg-white/[0.06] text-white/75 transition-colors hover:bg-white/[0.12] hover:text-white"
+        >
+          <RefreshCw size={11} strokeWidth={2.4} className={`transition-transform duration-500 ${state.status === 'loading' ? 'animate-spin' : ''}`} />
+        </button>
+      </div>
+
+      <div ref={list} className="relative z-10 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden px-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {state.status === 'loading' && (
+          <div className="flex h-full flex-col items-center justify-center gap-2 py-8 text-white/40">
+            <i className="h-5 w-5 animate-spin rounded-full border-2 border-solid border-blue-400/30 border-t-blue-400" />
+            <span className="text-xs font-medium tracking-tight">Loading lyrics…</span>
+          </div>
+        )}
+
+        {state.status === 'found' && state.instrumental && (
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 py-8 text-center text-white/50">
+            <Music size={16} strokeWidth={2} className="animate-pulse text-blue-400/80" />
+            <span className="text-xs font-semibold text-white/80">Instrumental</span>
+          </div>
+        )}
+
+        {state.status === 'found' && !state.instrumental && state.synced && (
+          <div className="flex flex-col space-y-1.5 pb-14 pt-2">
+            {state.lines.map((l, i) => (
+              <p
+                key={`${l.time}-${i}`}
+                data-on={i === current ? '1' : '0'}
+                dir="auto"
+                className={`select-none rounded px-1 py-0.5 text-[12.5px] font-medium leading-relaxed transition-colors ${
+                  i === current ? 'text-white' : i < current ? 'text-white/35' : 'text-white/60'
+                }`}
+              >
+                {l.text}
+              </p>
+            ))}
+          </div>
+        )}
+
+        {state.status === 'found' && !state.instrumental && !state.synced && (
+          <div className="flex flex-col space-y-2 py-4">
+            {state.plain.split('\n').map((t, i) => (
+              <p key={i} dir="auto" className="text-[12.5px] font-medium leading-relaxed text-white/60 transition-colors hover:text-white/80">{t}</p>
+            ))}
+          </div>
+        )}
+
+        {(state.status === 'none' || state.status === 'idle') && (
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-3 py-6 text-center text-white/40">
+            <span className="text-xs font-medium text-white/70">Lyrics not found</span>
+            {state.title && <span className="max-w-[200px] truncate text-[11px] text-white/35">{state.title}</span>}
+            <div className="mt-2 flex max-w-[220px] flex-wrap items-center justify-center gap-1.5">
+              <span className="mb-0.5 w-full text-[9.5px] text-white/40">Search in other library:</span>
+              {others.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => window.islandLyricsProvider?.(p.id)}
+                  className="cursor-pointer select-none rounded-full border-[1px] border-solid border-white/10 bg-white/[0.07] px-2 py-0.5 text-[10px] text-white/80 transition-colors hover:bg-white/[0.14] active:bg-white/[0.2]"
+                >
+                  {p.badge}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 
