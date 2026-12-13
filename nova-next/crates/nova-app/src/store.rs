@@ -158,8 +158,10 @@ pub fn fetch_cache(store_dir: PathBuf, ns: &str, url: &str, opts: &Value) -> Val
 /// This list is separate from ALLOWED for one reason: `fetch-cache` writes what it downloads to
 /// disk forever, and lyrics must not be cached that way — a miss today would outlive the day the
 /// words appear. `fetch-text` keeps nothing, and the page caches the hits itself.
-const LYRIC_HOSTS: &[(&str, &str)] = &[
+const TEXT_HOSTS: &[(&str, &str)] = &[
     ("https", "lrclib.net"),
+    ("https", "itunes.apple.com"),
+    ("https", "api.deezer.com"),
     ("https", "api.betterlyrics.org"),
     ("https", "lyrics-api.boidu.dev"),
     ("https", "music.163.com"),
@@ -171,6 +173,17 @@ const LYRIC_HOSTS: &[(&str, &str)] = &[
 ];
 
 /// The scheme and host of `url`, for any scheme.
+/// Hosts that serve cover art. Apple hands them out across is1..is5, Deezer across two names.
+const ART_HOSTS: &[&str] = &[
+    "is1-ssl.mzstatic.com",
+    "is2-ssl.mzstatic.com",
+    "is3-ssl.mzstatic.com",
+    "is4-ssl.mzstatic.com",
+    "is5-ssl.mzstatic.com",
+    "cdn-images.dzcdn.net",
+    "e-cdns-images.dzcdn.net",
+];
+
 fn parts_of(url: &str) -> Option<(&str, &str)> {
     let (scheme, rest) = url.split_once("://")?;
     let host = rest.split(['/', '?', '#']).next()?;
@@ -194,7 +207,7 @@ pub fn fetch_text(url: &str, opts: &Value) -> Value {
     let Some((scheme, host)) = parts_of(url) else {
         return json!({ "error": "bad-url" });
     };
-    if !LYRIC_HOSTS.contains(&(scheme, host)) {
+    if !TEXT_HOSTS.contains(&(scheme, host)) {
         return json!({ "error": "host-not-allowed" });
     }
     let mut headers = String::new();
@@ -223,6 +236,51 @@ pub fn fetch_text(url: &str, opts: &Value) -> Value {
         Ok(text) => json!({ "text": text }),
         Err(_) => json!({ "error": "not-text" }),
     }
+}
+
+/// A cover, as a data: URL the page can put straight in an `img`. The page's CSP allows
+/// `data:` images and no remote ones, which is the point: the bytes come through here, where
+/// the host is checked, instead of the page reaching out itself.
+///
+/// Kept on disk by URL and never fetched twice. The cover at a URL is that record's cover for
+/// good, so unlike a lyric miss there is nothing here worth asking again.
+pub fn fetch_image(store_dir: PathBuf, url: &str) -> Value {
+    let Some((scheme, host)) = parts_of(url) else {
+        return json!({ "error": "bad-url" });
+    };
+    if scheme != "https" || !ART_HOSTS.contains(&host) {
+        return json!({ "error": "host-not-allowed" });
+    }
+    let dir = store_dir.join("cache").join("art");
+    let file = dir.join(hash(url));
+    let bytes = match fs::read(&file) {
+        Ok(b) => b,
+        Err(_) => {
+            let r = match http::get(url, TIMEOUT_MS) {
+                Ok(r) => r,
+                Err(e) => return json!({ "error": e }),
+            };
+            if !r.ok() {
+                return json!({ "error": format!("http {}", r.status) });
+            }
+            if r.body.len() > MAX_BYTES {
+                return json!({ "error": "too-big" });
+            }
+            if fs::create_dir_all(&dir).is_ok() {
+                let _ = fs::write(&file, &r.body);
+            }
+            r.body
+        }
+    };
+    // sniffed from the bytes: the URL's extension is only the server's claim
+    let mime = match bytes.as_slice() {
+        [0x89, b'P', b'N', b'G', ..] => "image/png",
+        [b'G', b'I', b'F', ..] => "image/gif",
+        [b'R', b'I', b'F', b'F', ..] => "image/webp",
+        [0xFF, 0xD8, ..] => "image/jpeg",
+        _ => return json!({ "error": "not-an-image" }),
+    };
+    json!({ "data": format!("data:{};base64,{}", mime, nova_sys::media::base64(&bytes)) })
 }
 
 /// How much of the Mushaf (or anything else) a namespace is keeping, for Settings.

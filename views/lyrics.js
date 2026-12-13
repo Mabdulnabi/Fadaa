@@ -589,6 +589,10 @@
     return found;
   };
 
+  /* Shared with the artwork service: a cover looked up from a different reading of the title
+   * than the words were would be a cover for a different song. */
+  window.islandTrackName = (artist, title) => normalize(artist || '', title || '');
+
   window.islandLyricsProvider = (id) => {
     if (!PROVIDERS.some((p) => p.id === id) || id === choice) return;
     choice = id;

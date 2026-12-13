@@ -48,6 +48,13 @@ export default function NowPlaying() {
   const at = useRef(0);
   const lock = useRef(null);
   const [seek, setSeek] = useState(null); // non-null while a thumb is down on the bar
+  // the cover views/artwork.js found by name, for the many tracks Windows gives none for
+  const [cover, setCover] = useState(() => window.islandArtwork?.() || '');
+  useEffect(() => {
+    const on = () => setCover(window.islandArtwork?.() || '');
+    window.addEventListener('island:artwork', on);
+    return () => window.removeEventListener('island:artwork', on);
+  }, []);
   const [levels, setLevels] = useState(() => bridge.levels?.() || {});
   const [lyr, setLyr] = useState(() => window.islandLyrics?.() || null);
   const [recent, setRecent] = useState(() => window.islandRecent?.() || []);
@@ -117,14 +124,20 @@ export default function NowPlaying() {
   const vol = levels.muted ? 0 : (levels.vol ?? 0);
   const VolIcon = levels.muted || !levels.vol ? VolumeX : levels.vol < 0.5 ? Volume1 : Volume2;
 
+  /* A thumbnail the app published beats a cover guessed from the title: it is this track's
+   * own picture, and a lookup can land on the wrong record. */
+  const art = m.thumb
+    ? `data:${m.thumb.startsWith('iVBOR') ? 'image/png' : 'image/jpeg'};base64,${m.thumb}`
+    : cover;
+
   return (
     <div className="flex h-full w-full select-none gap-3">
       {/* ---- the player ---- */}
       <div className="flex h-full w-[286px] shrink-0 flex-col justify-between overflow-hidden">
         <div className="flex items-center gap-3.5 px-0.5">
           <div className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border-[1px] border-solid border-white/10 bg-neutral-800/50 shadow-lg">
-            {m.thumb ? (
-              <img src={`data:${m.thumb.startsWith('iVBOR') ? 'image/png' : 'image/jpeg'};base64,${m.thumb}`} alt="" className="h-full w-full object-cover" />
+            {art ? (
+              <img src={art} alt="" className="h-full w-full object-cover" />
             ) : (
               <Music size={20} strokeWidth={1.6} className="text-white/35" />
             )}

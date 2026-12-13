@@ -113,7 +113,7 @@ const PATCHES: &[(&str, &str, &str)] = &[
     (
         "preload.js",
         "  setRect: (r) => ipcRenderer.send('island-rect', r),\n",
-        "  setRect: (r) => ipcRenderer.send('island-rect', r),\n  store: {\n    get: (ns, key) => ipcRenderer.invoke('store-get', ns, key),\n    set: (ns, key, value) => ipcRenderer.invoke('store-set', ns, key, value),\n    fetch: (ns, url, opts) => ipcRenderer.invoke('fetch-cache', ns, url, opts || {}),\n    cacheInfo: (ns) => ipcRenderer.invoke('cache-info', ns),\n    cacheClear: (ns) => ipcRenderer.invoke('cache-clear', ns),\n    text: (url, opts) => ipcRenderer.invoke('fetch-text', url, opts || {}),\n  },\n  mediaOpen: (exe) => ipcRenderer.send('media-open', exe),\n",
+        "  setRect: (r) => ipcRenderer.send('island-rect', r),\n  store: {\n    get: (ns, key) => ipcRenderer.invoke('store-get', ns, key),\n    set: (ns, key, value) => ipcRenderer.invoke('store-set', ns, key, value),\n    fetch: (ns, url, opts) => ipcRenderer.invoke('fetch-cache', ns, url, opts || {}),\n    cacheInfo: (ns) => ipcRenderer.invoke('cache-info', ns),\n    cacheClear: (ns) => ipcRenderer.invoke('cache-clear', ns),\n    text: (url, opts) => ipcRenderer.invoke('fetch-text', url, opts || {}),\n    image: (url) => ipcRenderer.invoke('fetch-image', url),\n  },\n  mediaOpen: (exe) => ipcRenderer.send('media-open', exe),\n",
     ),
     // Quran Radio plays surahs from mp3quran's server (1.8)
     ("index.html", "https://qurango.net https://*.qurango.net", "https://qurango.net https://*.qurango.net https://cdn.mp3quran.net"),

@@ -616,6 +616,13 @@ function setArt(url) {
   img.src = url;
 }
 
+/* views/artwork.js looks a cover up by name when the machine gives none. A real thumbnail is
+ * always the better picture -- it is the one the app itself published for this exact track --
+ * so a looked-up one only ever replaces the generated placeholder. */
+window.islandSetArt = (url) => {
+  if (!hasRealArt && url) setArt(url);
+};
+
 function setPlayingUI(playing) {
   const view = $('#v-media');
   view.classList.toggle('playing', playing);
