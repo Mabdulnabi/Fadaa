@@ -158,6 +158,7 @@ pub fn start_every(emit: impl Fn(String) + Send + 'static, tick_ms: u64) -> Send
             let mut private = win::Private::new();
             let (mut last_key, mut prev_thumb): (Option<String>, String) = (None, String::new());
             let (mut thumb_ok, mut thumb_tries, mut tick) = (false, 0, 0u64);
+            let mut site = String::new();
             let mut rec = false;
             let mut next = Instant::now();
             loop {
@@ -234,8 +235,25 @@ pub fn start_every(emit: impl Fn(String) + Send + 'static, tick_ms: u64) -> Send
                         thumb_ok = false;
                         thumb_tries = 0;
                         o = o.str("thumb", "");
+                        /* Which site a browser is playing from. Worked out on a change of
+                         * track rather than every tick: it reads the browser's tabs through
+                         * UI Automation, and the answer only moves when the track does. */
+                        const BROWSERS: &[&str] = &["chrome", "msedge", "edge", "brave", "opera", "vivaldi"];
+                        let app = i.app.to_lowercase();
+                        site = if BROWSERS.iter().any(|b| app.contains(b)) {
+                            yturl::site(&app, &i.title)
+                        } else {
+                            String::new()
+                        };
                     }
-                    if !thumb_ok && thumb_tries < 20 {
+                    o = o.str("site", &site);
+                    // ...and after those, once in a while, for as long as the track lasts.
+                    // Twenty ticks is a few seconds, and a track can outlast that by forty
+                    // minutes: an app that was not ready to publish its picture in the first
+                    // seconds was being written off for the whole of it. Asking again every
+                    // half minute costs nothing and is the difference between the real
+                    // artwork and a guess made from the title.
+                    if !thumb_ok && (thumb_tries < 20 || tick % 30 == 0) {
                         thumb_tries += 1;
                         let t = media::thumb(i.props.as_ref());
                         // identical to the previous track's thumbnail is usually stale: wait a little longer

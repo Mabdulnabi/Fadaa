@@ -10,7 +10,7 @@
 <body>
   <div id="island" class="idle" role="region" aria-label="Dynamic Island">
     <!-- how far into the track, drawn around the edge of the small island -->
-    <svg class="ring" aria-hidden="true"><path class="ring-track" pathLength="1"/><path class="ring-fill" pathLength="1"/></svg>
+    <svg class="mprog" aria-hidden="true"><path class="mprog-track" pathLength="1"/><path class="mprog-fill" pathLength="1"/></svg>
     <div class="clip">
       <!-- glass: blurred live backdrop + tint + album glow + sheen -->
       <canvas id="bd" aria-hidden="true"></canvas>
@@ -85,7 +85,11 @@
           <svg class="c-ico s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/></svg>
           <svg class="c-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="trk" cx="12" cy="12" r="10"/><circle class="val" cx="12" cy="12" r="10" pathLength="100"/><path class="arr" d="M12 7.5v8M8.8 12.6 12 15.8l3.2-3.2"/></svg>
         </div>
-        <div class="c-title"><span id="c-title" dir="auto"></span></div>
+        <div class="c-title">
+          <span id="c-title" dir="auto"></span>
+          <!-- the line being sung, while the island is small and the words have times -->
+          <span id="c-lyric" class="c-lyric" dir="auto"></span>
+        </div>
         <div class="side">
           <div class="eq"><i></i><i></i><i></i><i></i><i></i></div>
           <span id="c-time" class="c-time"></span>
@@ -459,12 +463,12 @@
         <!-- TIMER -->
         <section id="v-timer" class="view" role="tabpanel">
           <div class="timer">
-            <div class="ring">
+            <div class="dial">
               <svg viewBox="0 0 100 100" aria-hidden="true">
                 <circle cx="50" cy="50" r="44" class="track"/>
                 <circle id="tm-ring" cx="50" cy="50" r="44" class="fill"/>
               </svg>
-              <div class="ring-label">
+              <div class="dial-label">
                 <b id="tm-digits">0:00</b>
                 <span id="tm-state">Pick a time</span>
               </div>

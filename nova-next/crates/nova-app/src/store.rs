@@ -182,6 +182,23 @@ const ART_HOSTS: &[&str] = &[
     "is5-ssl.mzstatic.com",
     "cdn-images.dzcdn.net",
     "e-cdns-images.dzcdn.net",
+    // the sites themselves, for their own mark. Their favicon is the real logo, served by the
+    // people whose logo it is -- no third party asked what the user is listening to, and
+    // nothing of anybody's artwork copied into this repository.
+    "www.youtube.com",
+    "soundcloud.com",
+    "open.spotify.com",
+    "play.anghami.com",
+    "www.deezer.com",
+    "music.apple.com",
+    "listen.tidal.com",
+    "bandcamp.com",
+    "www.mixcloud.com",
+    "audiomack.com",
+    "www.twitch.tv",
+    "vimeo.com",
+    "www.netflix.com",
+    "shahid.mbc.net",
 ];
 
 fn parts_of(url: &str) -> Option<(&str, &str)> {
@@ -278,6 +295,9 @@ pub fn fetch_image(store_dir: PathBuf, url: &str) -> Value {
         [b'G', b'I', b'F', ..] => "image/gif",
         [b'R', b'I', b'F', b'F', ..] => "image/webp",
         [0xFF, 0xD8, ..] => "image/jpeg",
+        // a favicon, which the browser engine draws as happily as any other picture
+        [0x00, 0x00, 0x01, 0x00, ..] => "image/x-icon",
+        [b'<', b's', b'v', b'g', ..] | [b'<', b'?', b'x', b'm', b'l', ..] => "image/svg+xml",
         _ => return json!({ "error": "not-an-image" }),
     };
     json!({ "data": format!("data:{};base64,{}", mime, nova_sys::media::base64(&bytes)) })

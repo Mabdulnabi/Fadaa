@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   Check, ChevronDown, Clock3, ExternalLink, ListMusic, Music, Pause,
   PictureInPicture2, Play, Quote, Radio, RefreshCw, SkipBack, SkipForward,
@@ -35,7 +36,54 @@ const fmt = (s) => {
   return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 };
 
-// "PotPlayerMini64.exe" -> "PotPlayer": the executable is what the feed knows, not what it is called
+/* The tile for the thing playing: the site's own colour behind a play mark, which for most of
+ * these is the mark -- YouTube is a red rounded square with a white triangle in it.
+ *
+ * Drawn here from a colour and a shape rather than carrying anybody's logo file around: the
+ * point is that the source is recognisable at a glance, and the colour does that. Anything not
+ * on the list keeps the island's own amber. */
+/* Where each site keeps its own mark. The favicon is the real logo, served by the people whose
+ * logo it is, so nothing is drawn by hand here and no asset of anybody's lives in this repo.
+ * It comes back through the app, from a host on a list the page cannot widen, and is kept on
+ * disk after the first time. */
+const SITE = {
+  YouTube: ['#FF0000', 'https://www.youtube.com/favicon.ico'],
+  SoundCloud: ['#FF5500', 'https://soundcloud.com/favicon.ico'],
+  Spotify: ['#1DB954', 'https://open.spotify.com/favicon.ico'],
+  Anghami: ['#7F32E8', 'https://play.anghami.com/favicon.ico'],
+  Deezer: ['#A238FF', 'https://www.deezer.com/favicon.ico'],
+  'Apple Music': ['#FA243C', 'https://music.apple.com/favicon.ico'],
+  TIDAL: ['#FFFFFF', 'https://listen.tidal.com/favicon.ico'],
+  Bandcamp: ['#629AA9', 'https://bandcamp.com/favicon.ico'],
+  Mixcloud: ['#5000FF', 'https://www.mixcloud.com/favicon.ico'],
+  Audiomack: ['#FFA200', 'https://audiomack.com/favicon.ico'],
+  Twitch: ['#9146FF', 'https://www.twitch.tv/favicon.ico'],
+  Vimeo: ['#1AB7EA', 'https://vimeo.com/favicon.ico'],
+  Netflix: ['#E50914', 'https://www.netflix.com/favicon.ico'],
+  Shahid: ['#00A8E1', 'https://shahid.mbc.net/favicon.ico'],
+};
+const siteIcons = new Map();
+
+function useSiteIcon(site) {
+  const [icon, setIcon] = useState(() => siteIcons.get(site) || '');
+  useEffect(() => {
+    const url = (SITE[site] || [])[1];
+    if (!url) { setIcon(''); return; }
+    if (siteIcons.has(site)) { setIcon(siteIcons.get(site)); return; }
+    let live = true;
+    Promise.resolve(bridge.imageData?.(url)).then((d) => {
+      if (!d) return;
+      siteIcons.set(site, d);
+      if (live) setIcon(d);
+    });
+    return () => { live = false; };
+  }, [site]);
+  return icon;
+}
+
+/* "PotPlayerMini64.exe" -> "PotPlayer": the executable is what the feed knows, not what it is
+ * called. For a browser even the tidied name is the wrong answer -- nobody puts on a browser --
+ * so the feed also sends the site it is playing from, and that wins when it knows one. */
 const appName = (s) => String(s || '')
   .replace(/\.exe$/i, '')
   .replace(/(?:Mini)?\d*(?:64|32)$/i, '')
@@ -184,16 +232,18 @@ export default function NowPlaying() {
 
             <div className="flex items-center gap-1.5">
               <Tr icon={SkipBack} label="Previous" onClick={() => cmd('prev')} />
-              <button
+              <motion.button
                 type="button"
                 aria-label={m.playing ? 'Pause' : 'Play'}
                 onClick={() => cmd('toggle')}
-                className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full bg-white text-black transition-transform active:scale-90"
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
+                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition-colors hover:bg-white/10"
               >
                 {m.playing
-                  ? <Pause size={17} strokeWidth={2.4} fill="currentColor" />
-                  : <Play size={17} strokeWidth={2.4} fill="currentColor" className="ms-0.5" />}
-              </button>
+                  ? <Pause size={24} fill="currentColor" />
+                  : <Play size={24} fill="currentColor" className="ml-0.5" />}
+              </motion.button>
               <Tr icon={SkipForward} label="Next" onClick={() => cmd('next')} />
             </div>
 
@@ -232,6 +282,7 @@ export default function NowPlaying() {
 /* ---- the source app, and what came before ---- */
 
 function Source({ m, recent }) {
+  const siteIcon = useSiteIcon(m.site);
   return (
     <>
       <div className="flex shrink-0 items-center justify-between px-1 pb-2">
@@ -242,15 +293,22 @@ function Source({ m, recent }) {
 
       <div className="mb-2 flex shrink-0 items-center justify-between gap-2.5 rounded-xl px-2 py-1.5">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-amber-400 text-black shadow-sm">
-            <Play size={14} strokeWidth={2.6} fill="currentColor" className="ms-0.5" />
+          {/* Gili's tile: the site's own colour at a thirteenth behind its logo, a pixel of
+              padding, and the mark left its own shape rather than cropped to the square. */}
+          <div
+            className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg p-1 shadow-sm"
+            style={{ backgroundColor: `${(SITE[m.site] || [])[0] || '#fbbf24'}22` }}
+          >
+            {siteIcon
+              ? <img src={siteIcon} alt={m.site} className="h-full w-full object-contain" />
+              : <Radio size={18} className="text-white/80" />}
           </div>
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 truncate text-[12px] font-semibold text-white">
-              {appName(m.app)}
+              {m.site || appName(m.app)}
               <i className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
             </p>
-            <p className="truncate text-[10.5px] text-white/45">Connected</p>
+            <p className="truncate text-[10.5px] text-white/45">{m.playing ? 'Playing Audio' : 'Paused'}</p>
           </div>
         </div>
         <button
@@ -275,7 +333,9 @@ function Source({ m, recent }) {
           <div key={r.id} className="relative flex select-none items-center justify-between gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-white/[0.04]">
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-s1 text-ink-3">
-                <Music size={14} strokeWidth={2} />
+                {r.art
+                  ? <img src={r.art} alt="" className="h-full w-full object-cover" />
+                  : <Music size={14} strokeWidth={2} />}
               </div>
               <div className="min-w-0">
                 <p className="truncate text-[11.5px] text-white/85" dir="auto">{r.title}</p>
@@ -417,15 +477,19 @@ function Lyrics({ lyr, pos, menu, setMenu }) {
   );
 }
 
+/* Gili's, class for class: held back at white/60 until hovered, the glyph filled rather than
+ * drawn, and the whole button leaning in a tenth on hover and pressing in a tenth on click. */
 function Tr({ icon: Icon, label, onClick }) {
   return (
-    <button
+    <motion.button
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-white/85 transition-all hover:bg-white/10 hover:text-white"
+      whileHover={{ scale: 1.1 }}
+      whileTap={{ scale: 0.9 }}
+      className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/60 transition-all hover:bg-white/10 hover:text-white"
     >
-      <Icon size={16} strokeWidth={2} />
-    </button>
+      <Icon size={20} fill="currentColor" />
+    </motion.button>
   );
 }

@@ -698,11 +698,52 @@ bridge.onMedia((m) => {
   $('#m-progress').classList.toggle('hidden', !(m.dur > 0));
   // the ring lives on the small island, where the frame loop and tickProgress do not run
   setRing(m.has && m.dur > 0 ? mediaPos() / m.dur : 0);
+  lyricTick();
 
   handleVolume(m);
   handleBrightness(m);
   render();
 });
+
+/* The words on the small island.
+ *
+ * The frame loop only runs while the island is open, and the feed only ticks once a second --
+ * neither is enough to land a line on the beat it is sung. So this runs on its own short
+ * timer, and only while there is something to show: small island, playing, and words that
+ * carry times. The moment any of that stops being true the timer stops with it. */
+const cLyric = $('#c-lyric');
+let lyricLine = -1;
+let lyricTimer = 0;
+
+function lyricTick() {
+  const m = state.media;
+  const small = lastMode === 'idle' || lastMode === 'compact';
+  const lines = window.islandLyrics?.()?.lines;
+  const synced = Array.isArray(lines) && lines.length > 0 && lines.some((l) => l && l.time > 0);
+  const want = !!(m && m.has && small && synced);
+
+  if (!want) {
+    if (lyricLine !== -1) {
+      lyricLine = -1;
+      cLyric.textContent = '';
+      island.classList.remove('has-lyric');
+    }
+    if (lyricTimer) { clearInterval(lyricTimer); lyricTimer = 0; }
+    return;
+  }
+
+  if (!lyricTimer) lyricTimer = setInterval(lyricTick, 250);
+
+  const i = window.islandLyricsAt?.(mediaPos()) ?? -1;
+  if (i === lyricLine) return;
+  lyricLine = i;
+  const text = i >= 0 ? (lines[i].text || '').trim() : '';
+  cLyric.textContent = text;
+  island.classList.toggle('has-lyric', !!text);
+}
+
+// a new sheet of words arrives, or the reader picks a different source: start again
+window.addEventListener('island:lyrics', () => { lyricLine = -2; lyricTick(); });
 
 function mediaPos() {
   const m = state.media;
@@ -722,30 +763,32 @@ const seek = makeSlider($('#m-bar'), {
   },
 });
 
-/* The ring around the small island.
+/* How far into the track, along the top edge of the small island.
  *
- * The four corners are not one radius -- an island touching the top of the screen has square
- * ones there -- so the outline is a path built from all four, not a rect with an rx. It is
- * redrawn whenever the island changes size, which it does by animating between widths, so a
- * ResizeObserver follows the morph rather than letting the ring snap at the end of it.
+ * Only the top edge, but it still has to be a path rather than a plain line: the two top
+ * corners are rounded when the island floats and square when it is anchored to the edge of
+ * the screen, so the line has to hug whichever it is.
+ *
+ * It is redrawn whenever the island changes size, which it does by animating between widths,
+ * so a ResizeObserver follows the morph rather than letting the line snap at the end of it.
  *
  * pathLength="1" lets the filled part be a plain fraction: stroke-dasharray: <done> 1. */
-const ring = $('#island .ring');
-const ringPaths = $$('#island .ring path');
-const ringFill = $('#island .ring-fill');
+const ring = $('#island .mprog');
+const ringPaths = $$('#island .mprog path');
+const ringFill = $('#island .mprog-fill');
 
 function ringPath(w, h, radii) {
   const i = 0.75; // half the stroke, so the line sits inside the edge instead of straddling it
   const W = Math.max(0, w - i * 2);
   const H = Math.max(0, h - i * 2);
   const lim = Math.min(W, H) / 2;
-  const [tl, tr, br, bl] = radii.map((v) => Math.max(0, Math.min(v, lim)));
+  const tl = Math.max(0, Math.min(radii[0], lim));
+  const tr = Math.max(0, Math.min(radii[1], lim));
+  // down the left corner, across the top, down into the right one -- left to right, the way
+  // the time runs. Anchored, both corners are 0 and this is simply the top edge.
   return [
-    'M', i + tl, ',', i,
+    'M', i, ',', i + tl, 'A', tl, ',', tl, ' 0 0 1 ', i + tl, ',', i,
     'H', i + W - tr, 'A', tr, ',', tr, ' 0 0 1 ', i + W, ',', i + tr,
-    'V', i + H - br, 'A', br, ',', br, ' 0 0 1 ', i + W - br, ',', i + H,
-    'H', i + bl, 'A', bl, ',', bl, ' 0 0 1 ', i, ',', i + H - bl,
-    'V', i + tl, 'A', tl, ',', tl, ' 0 0 1 ', i + tl, ',', i, 'Z',
   ].join('');
 }
 

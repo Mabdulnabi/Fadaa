@@ -150,6 +150,83 @@ fn find(proc: &str, title: &str) -> String {
     json("", "not-found")
 }
 
+/// Sites worth naming when a browser is what is playing. "MSEdge" is true and useless: nobody
+/// puts on a browser, they put on YouTube.
+const SITES: &[(&str, &str)] = &[
+    ("youtube", "YouTube"),
+    ("soundcloud", "SoundCloud"),
+    ("spotify", "Spotify"),
+    ("anghami", "Anghami"),
+    ("deezer", "Deezer"),
+    ("apple music", "Apple Music"),
+    ("tidal", "TIDAL"),
+    ("bandcamp", "Bandcamp"),
+    ("mixcloud", "Mixcloud"),
+    ("audiomack", "Audiomack"),
+    ("twitch", "Twitch"),
+    ("vimeo", "Vimeo"),
+    ("netflix", "Netflix"),
+    ("shahid", "Shahid"),
+];
+
+/// The site the playing tab is on, "" when it cannot be told.
+///
+/// The window title is no good here: a browser puts only the active tab in it, and the tab
+/// making the sound is usually one of twenty others. So the tabs themselves are read. Every
+/// tab carries its page's title ("... - YouTube"), which is the same thing the person sees on
+/// the tab, and the one holding the track being played is the one whose title is the track.
+///
+/// Read only. yt_url below will select a tab to get at its address; nothing here does -- a
+/// label is not worth moving somebody off the page they are looking at.
+fn site_find(proc: &str, title: &str) -> String {
+    let want = norm(title);
+    if want.is_empty() {
+        return String::new();
+    }
+    let pids = pids_of(proc);
+    if pids.is_empty() {
+        return String::new();
+    }
+    let Ok(a) = (unsafe { CoCreateInstance::<_, IUIAutomation>(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }) else { return String::new() };
+    let u = Uia { a };
+    let Ok(root) = (unsafe { u.a.GetRootElement() }) else { return String::new() };
+    let Ok(cls) = (unsafe { u.a.CreatePropertyCondition(UIA_ClassNamePropertyId, &VARIANT::from(BSTR::from("Chrome_WidgetWin_1"))) }) else { return String::new() };
+    let Some(tab_cond) = u.cond_type(UIA_TabItemControlTypeId) else { return String::new() };
+    let windows: Vec<IUIAutomationElement> = u
+        .all(&root, TreeScope_Children, &cls)
+        .into_iter()
+        .filter(|w| unsafe { w.CurrentProcessId() }.is_ok_and(|p| pids.contains(&(p as u32))))
+        .collect();
+    for w in &windows {
+        for tab in u.all(w, TreeScope_Descendants, &tab_cond) {
+            let n = name(&tab);
+            if n.is_empty() || !norm(&n).contains(&want) {
+                continue;
+            }
+            let low = n.to_lowercase();
+            for (needle, label) in SITES {
+                if low.contains(needle) {
+                    return (*label).to_string();
+                }
+            }
+        }
+    }
+    String::new()
+}
+
+/// UI Automation wants an apartment of its own, the same way yt_url takes one.
+pub fn site(proc: &str, title: &str) -> String {
+    let (proc, title) = (proc.to_string(), title.to_string());
+    std::thread::spawn(move || {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        }
+        site_find(&proc, &title)
+    })
+    .join()
+    .unwrap_or_default()
+}
+
 /// {"url","how"} for the video `title` playing in browser `proc` ("chrome", "msedge", ...).
 pub fn yt_url(proc: &str, title: &str) -> String {
     let (proc, title) = (proc.to_string(), title.to_string());
