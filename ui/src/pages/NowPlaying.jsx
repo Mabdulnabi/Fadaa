@@ -27,6 +27,8 @@ import Slider from '../ui/Slider';
 
 const HOLD_MS = 2000;
 
+const TIME = 'text-[11px] font-semibold tracking-tight text-white/50 w-9 shrink-0 tabular-nums select-none';
+
 const fmt = (s) => {
   if (!(s > 0)) return '0:00';
   const m = Math.floor(s / 60);
@@ -115,70 +117,91 @@ export default function NowPlaying() {
   return (
     <div className="flex h-full w-full select-none gap-3">
       {/* ---- the player ---- */}
-      <div className="flex w-[286px] shrink-0 flex-col justify-center gap-2.5">
-        <div className="flex items-center gap-3">
-          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-card bg-s1 ring-1 ring-inset ring-white/10">
+      <div className="flex h-full w-[286px] shrink-0 flex-col justify-between overflow-hidden">
+        <div className="flex items-center gap-3.5 px-0.5">
+          <div className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border-[1px] border-solid border-white/10 bg-neutral-800/50 shadow-lg">
             {m.thumb ? (
               <img src={`data:${m.thumb.startsWith('iVBOR') ? 'image/png' : 'image/jpeg'};base64,${m.thumb}`} alt="" className="h-full w-full object-cover" />
             ) : (
-              <div className="grid h-full w-full place-items-center text-ink-3">
-                <Music size={20} strokeWidth={1.6} />
-              </div>
+              <Music size={20} strokeWidth={1.6} className="text-white/35" />
             )}
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-semibold text-white" dir="auto">{m.title || 'Unknown'}</p>
-            <p className="truncate text-[12px] text-ink-3" dir="auto">{m.artist || m.album || appName(m.app)}</p>
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            <p className="truncate text-[16px] font-semibold leading-tight tracking-tight text-white" dir="auto">{m.title || 'Unknown'}</p>
+            <p className="mt-0.5 truncate text-[13px] font-medium leading-tight text-white/55" dir="auto">{m.artist || m.album || appName(m.app)}</p>
           </div>
         </div>
 
-        {dur > 0 && (
-          <div className="flex flex-col gap-1">
-            <Slider
-              value={dur ? pos / dur : 0}
-              onChange={setSeek}
-              onCommit={(v) => { bridge.mediaCmd(`seek ${(v * dur).toFixed(1)}`); setSeek(null); }}
-              bare
-              label="Seek"
-            />
-            <div className="flex justify-between text-[10.5px] tabular-nums text-ink-3">
-              <span>{fmt(pos)}</span>
-              {/* time left, not total: the question while something is playing is how much is
-                  left, and the total never changes so it tells you nothing twice */}
-              <span>-{fmt(dur - pos)}</span>
+        <div className="mt-1 flex cursor-default flex-col gap-2">
+          {/* The elapsed and the remaining sit either side of the bar, on its line. Giving them
+              a row of their own costs a line of height, and the only places that height can
+              come from are the artwork above and the volume below. */}
+          <div className="mb-1.5 flex w-full select-none items-center gap-2.5">
+            <span className={`${TIME} text-left`}>{fmt(pos)}</span>
+            <div className="min-w-0 flex-1">
+              <Slider
+                value={dur ? pos / dur : 0}
+                onChange={setSeek}
+                onCommit={(v) => { if (dur > 0) bridge.mediaCmd(`seek ${(v * dur).toFixed(1)}`); setSeek(null); }}
+                bare
+                label="Seek"
+              />
+            </div>
+            {/* time left, not total: the question while something is playing is how much is
+                left, and the total never changes so it tells you nothing twice */}
+            <span className={`${TIME} text-right`}>{dur > 0 ? `-${fmt(dur - pos)}` : fmt(0)}</span>
+          </div>
+
+          {/* justify-between, so the five sit across the width instead of bunching at one end */}
+          <div className="relative flex items-center justify-between px-1">
+            <button
+              type="button"
+              aria-label="Lyrics"
+              aria-pressed={showLyrics}
+              onClick={() => setShowLyrics((v) => !v)}
+              className={`grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full transition-all ${
+                showLyrics ? 'bg-white text-black' : 'text-white/75 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              {showLyrics ? <Quote size={14} strokeWidth={2.2} fill="currentColor" /> : <ListMusic size={16} strokeWidth={2} />}
+            </button>
+
+            <div className="flex items-center gap-1.5">
+              <Tr icon={SkipBack} label="Previous" onClick={() => cmd('prev')} />
+              <button
+                type="button"
+                aria-label={m.playing ? 'Pause' : 'Play'}
+                onClick={() => cmd('toggle')}
+                className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full bg-white text-black transition-transform active:scale-90"
+              >
+                {m.playing
+                  ? <Pause size={17} strokeWidth={2.4} fill="currentColor" />
+                  : <Play size={17} strokeWidth={2.4} fill="currentColor" className="ms-0.5" />}
+              </button>
+              <Tr icon={SkipForward} label="Next" onClick={() => cmd('next')} />
+            </div>
+
+            <button
+              type="button"
+              aria-label="Mini player"
+              onClick={() => window.islandMiniPlayer?.()}
+              className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-white/75 transition-all hover:bg-white/10 hover:text-white"
+            >
+              <PictureInPicture2 size={16} strokeWidth={2} />
+            </button>
+          </div>
+
+          <div className="mt-0.5 flex w-full cursor-default select-none items-center gap-2 px-0.5">
+            <VolIcon size={15} strokeWidth={2} className="shrink-0 text-white/45" />
+            <div className="min-w-0 flex-1">
+              <Slider value={vol} onChange={(v) => bridge.setVolume(Math.round(v * 100))} bare label="Volume" />
             </div>
           </div>
-        )}
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label="Lyrics"
-            aria-pressed={showLyrics}
-            onClick={() => setShowLyrics((v) => !v)}
-            className={`grid h-9 w-9 place-items-center rounded-full transition-colors ${
-              showLyrics ? 'bg-black text-white' : 'bg-chrome text-ink-2 hover:bg-chrome-hi hover:text-white'
-            }`}
-          >
-            {showLyrics ? <Quote size={15} strokeWidth={2.2} fill="currentColor" /> : <ListMusic size={16} strokeWidth={2} />}
-          </button>
-          <Tr icon={SkipBack} label="Previous" onClick={() => cmd('prev')} />
-          <button
-            type="button"
-            aria-label={m.playing ? 'Pause' : 'Play'}
-            onClick={() => cmd('toggle')}
-            className="grid h-10 w-10 place-items-center rounded-full bg-white text-black transition-transform active:scale-90"
-          >
-            {m.playing
-              ? <Pause size={17} strokeWidth={2.4} fill="currentColor" />
-              : <Play size={17} strokeWidth={2.4} fill="currentColor" className="ms-0.5" />}
-          </button>
-          <Tr icon={SkipForward} label="Next" onClick={() => cmd('next')} />
-          <Tr icon={PictureInPicture2} label="Mini player" onClick={() => window.islandMiniPlayer?.()} />
         </div>
-
-        <Slider icon={VolIcon} value={vol} onChange={(v) => bridge.setVolume(Math.round(v * 100))} bare label="Volume" />
       </div>
+
+      {/* the hairline between the two halves */}
+      <div className="mr-3 h-[80%] w-px shrink-0 self-center bg-gradient-to-b from-transparent via-white/15 to-transparent" />
 
       {/* ---- the panel beside it ---- */}
       <div className="relative flex h-full min-w-0 flex-1 select-none flex-col overflow-hidden">
@@ -384,7 +407,7 @@ function Tr({ icon: Icon, label, onClick }) {
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="grid h-9 w-9 place-items-center rounded-full bg-chrome text-ink-2 transition-colors hover:bg-chrome-hi hover:text-white"
+      className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-white/85 transition-all hover:bg-white/10 hover:text-white"
     >
       <Icon size={16} strokeWidth={2} />
     </button>
