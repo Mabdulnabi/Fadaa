@@ -22,6 +22,9 @@ export default {
         chrome: { DEFAULT: '#17171C', hi: '#23232A' },
         ink: { DEFAULT: '#F4F4F5', 2: '#E4E4E7', 3: '#A1A1AA' },
         accent: { DEFAULT: '#38BDF8', ring: '#38BDF866' },
+        // Starlight Gold (--fd-gold). Najm's colour, and the prayer page's: the times are the
+        // one thing here that is warm rather than instrumental.
+        gold: '#E5A93C',
         ok: '#13FF00',
         warn: '#FBBF24',
         bad: '#FF453A',

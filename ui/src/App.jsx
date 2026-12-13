@@ -11,6 +11,7 @@ import ControlCenter from './pages/ControlCenter';
 import Mixer from './pages/Mixer';
 import Note from './pages/Note';
 import Notifications from './pages/Notifications';
+import Prayer from './pages/Prayer';
 import NowPlaying from './pages/NowPlaying';
 import Shelf from './pages/Shelf';
 import System from './pages/System';
@@ -31,7 +32,7 @@ const PAGES = [
   { key: 'shelf', label: 'File Shelf', icon: FileStack, page: Shelf },
   { key: 'timer', label: 'Focus', icon: Timer, page: Focus },
   { key: 'water', label: 'Water', icon: Droplets, page: Water },
-  { key: 'prayer', label: 'Prayer', icon: Moon },
+  { key: 'prayer', label: 'Prayer', icon: Moon, page: Prayer },
   { key: 'system', label: 'System', icon: Cpu, page: System },
   { key: 'clip', label: 'Clipboard', icon: Clipboard, page: ClipboardPage },
   { key: 'notif', label: 'Notifications', icon: Bell, page: Notifications },

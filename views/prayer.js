@@ -26,6 +26,7 @@
     alertsOn = !alertsOn;
     showBell();
     bridge.setFeatures({ prayerAlerts: alertsOn });
+    if (window.islandPrayer) emitPrayer();
   });
 
   const pad = (n) => String(n).padStart(2, '0');
@@ -199,9 +200,86 @@
     if (key !== lastListKey) {
       lastListKey = key;
       renderList(d, next, now);
+      if (window.islandPrayer) emitPrayer();
     }
     remind(d, now);
   }
+
+  /* ---- the whole page's state, for the Horizon panel (ui/src/pages/Prayer.jsx) ----
+   *
+   * Read-only, and that is the point. Everything with an effect — the reminders, the adhan
+   * event, the chime, the scene, the ten-minutes-before toast — stays in this file and keeps
+   * running whichever panel is on screen. The React page reimplementing any of it would fire
+   * the adhan twice.
+   *
+   * It is also where the time arithmetic stays. `at()` turns "HH:MM" in the location's zone
+   * into a real moment, which matters because the PC may be somewhere else entirely; a second
+   * copy of that in the panel could disagree with the one that decides when to call the adhan,
+   * and a prayer page that shows a different time from the call is the worst thing this app
+   * could do.
+   *
+   * Computed on demand rather than pushed every second: the countdown changes every tick and
+   * the panel is usually closed, so the panel asks when it is looking.
+   *
+   * WIDE is added by a build patch (nova-assets/build.rs) and is absent from the file as it sits
+   * in the repository, so the labels fall back to the plain names when it is not there. */
+  const label = (k) => (typeof WIDE !== 'undefined' ? WIDE : NAMES)[k];
+
+  window.islandPrayer = () => {
+    const d = days();
+    if (!d) return null;
+    const now = new Date();
+    const next = nextPrayer(d, now);
+    const order = isRamadan(d) && d.today.times.imsak ? ['imsak', ...ORDER] : ORDER;
+    const rows = order.map((k) => {
+      const t = at(d.today.date, d.today.times[k]);
+      /* Compared as moments, not as dates. `at()` is deterministic, so today's fajr and
+         tomorrow's fajr are simply different numbers — which sidesteps the question of whose
+         calendar day to compare in, the PC's or the location's. (The rest of this file answers
+         that with placeYmd, which a build patch adds and the repository file does not have.) */
+      const isNext = !!next && next.key === k && +next.time === +t;
+      return {
+        key: k,
+        name: label(k),
+        time: clock(t),
+        // sunrise and imsak are markers in the day, not prayers; they are drawn quieter
+        marker: k === 'sunrise' || k === 'imsak',
+        iftar: k === 'maghrib' && isRamadan(d),
+        state: isNext ? 'next' : t <= now ? 'past' : '',
+      };
+    });
+    let ramadanLine = null;
+    if (isRamadan(d) && d.today.times.imsak) {
+      const imsak = at(d.today.date, d.today.times.imsak);
+      const iftar = at(d.today.date, d.today.times.maghrib);
+      const toIftar = now >= imsak && now < iftar;
+      const target = toIftar ? iftar
+        : now < imsak ? imsak
+        : d.tomorrow?.times?.imsak ? at(d.tomorrow.date, d.tomorrow.times.imsak) : null;
+      if (target) ramadanLine = { name: toIftar ? 'الإفطار' : 'الإمساك', time: clock(target), left: left(target - now) };
+    }
+    return {
+      city: data?.city || '',
+      method: d.today.method || '',
+      hijri: d.today.hijri || '',
+      alerts: alertsOn,
+      ramadan: ramadanLine,
+      next: next && {
+        key: next.key,
+        name: label(next.key),
+        time: clock(next.time),
+        // today's entry for this prayer is the same moment; tomorrow's fajr is not
+        today: +next.time === +at(d.today.date, d.today.times[next.key]),
+        left: left(next.time - now),
+      },
+      rows,
+    };
+  };
+  /* Fired when the data itself changes, not every second: the panel reads the countdown on its
+     own clock, and an event a second with nothing listening is a second of nothing. */
+  // a declaration, not a const: it is called from the bell handler and from tick(), both of
+  // which appear above this line, and a const would put it in the temporal dead zone for them
+  function emitPrayer() { window.dispatchEvent(new CustomEvent('island:prayer')); }
 
   // for the morning card: the next prayer as text
   window.nextPrayerText = () => {
