@@ -52,11 +52,23 @@
   function drank() {
     const n = load() + 1;
     save(n);
+    window.dispatchEvent(new CustomEvent('island:water', { detail: { n, goal: goal() } }));
     const g = goal();
     showToast('done', n >= g ? 'Water goal reached!' : 'Glass of water ✓', `${n} / ${g}`, 0, 2400);
     if (n === g) celebrate(['#38bdf8', '#a5f3fc', '#ffd479']);
   }
   window.logWater = drank;
+  // The Water page shows and changes the same count this reminder keeps. It reads through here
+  // rather than through localStorage, so the day rollover and the goal are worked out in one
+  // place and the page can never disagree with the reminder that nags you.
+  window.waterState = () => ({ n: load(), goal: goal(), everyMin: state.features.waterEvery || 60 });
+  window.waterSet = (n) => {
+    const g = goal();
+    const v = Math.max(0, Math.min(g * 3, Math.round(n) || 0));
+    save(v);
+    window.dispatchEvent(new CustomEvent('island:water', { detail: { n: v, goal: g } }));
+    return v;
+  };
 
   bridge.onMedia((m) => { if (typeof m.idle === 'number') idle = m.idle; });
 

@@ -328,3 +328,22 @@ body.searching .chip.miss { display: none !important; }
 .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
 .page-head h1 { margin: 0; }
 .page-head small { display: block; margin-top: 2px; color: var(--text-3); font-size: 12.5px; }
+
+/* ---- the panel-layout picker ----
+   A three-stripe sketch of each shell: where the page names sit, and whether the page gets a
+   title row of its own. Drawn here rather than inline because the page's CSP is style-src 'self'. */
+.lay-card .lay-sample {
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  width: 100%; height: 38px; padding: 6px 9px; border-radius: 8px;
+  background: linear-gradient(180deg, #11141f, #090b12);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
+}
+.lay-sample i { display: block; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, .18); }
+/* Classic: a wide pill across the top, then the page under it */
+.lay-sample[data-l="classic"] i:nth-child(1) { width: 72%; background: rgba(56, 189, 248, .75); align-self: center; }
+.lay-sample[data-l="classic"] i:nth-child(2) { width: 100%; height: 10px; }
+.lay-sample[data-l="classic"] i:nth-child(3) { display: none; }
+/* Horizon: a thin status line, the page, then the pager along the foot */
+.lay-sample[data-l="horizon"] i:nth-child(1) { width: 46%; align-self: center; height: 3px; }
+.lay-sample[data-l="horizon"] i:nth-child(2) { width: 100%; height: 11px; }
+.lay-sample[data-l="horizon"] i:nth-child(3) { width: 34%; align-self: center; background: rgba(56, 189, 248, .75); }

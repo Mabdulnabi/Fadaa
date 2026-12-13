@@ -1,0 +1,169 @@
+/* The one place that knows what the backend looks like.
+ *
+ * Everything else asks for data in the shape it renders; this is where that shape meets the two
+ * things the panel actually has to talk to:
+ *
+ *   window.nova       the preload bridge (preload.js) — events and invokes, straight to Rust
+ *   window.island*    the handful of values renderer.js owns and will not share ownership of
+ *
+ * The second one matters more than it looks. Volume and brightness have state, throttles and
+ * lock windows in renderer.js, so that a reading arriving from the machine cannot yank a slider
+ * out from under a thumb. Reading them from Rust again here would make a second copy of one
+ * level, and the two would fight on every poll — the loser being whichever the user is holding.
+ * So the panel asks renderer.js, and renderer.js stays the only owner.
+ *
+ * Nothing in here throws. With no bridge every call resolves to a quiet empty value, so a page
+ * can be opened in a plain browser to look at: it shows nothing rather than a stack trace. */
+
+const api = typeof window !== 'undefined' ? window.nova : undefined;
+
+const call = async (path, fallback, ...args) => {
+  try {
+    const fn = path.split('.').reduce((o, k) => o?.[k], api);
+    if (typeof fn !== 'function') return fallback;
+    return (await fn(...args)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+/* The last value of each state feed, so a page that opens between frames is not blank.
+ *
+ * Several of these feeds are periodic snapshots, not events: stats every few seconds, weather
+ * every few minutes. A page that subscribes just after a frame has to wait for the next one, so
+ * the System page opened with "—" against processor and memory for seconds at a time — saying
+ * "unknown" about something that was known a moment ago. A reading two seconds old is true
+ * enough to draw, and the next frame corrects it.
+ *
+ * Only snapshots are cached. An event is not replayed: handing a newly-mounted page the last
+ * notification that arrived would show it as though it had just come in, and bump the unread
+ * dot for something the user already saw. */
+const last = new Map();
+const tapped = new Set();
+const SNAPSHOTS = ['onStats', 'onWeather', 'onNetwork', 'onPrivacy', 'onMedia', 'onClipboard', 'onPrayer', 'onFeatures'];
+
+/** Subscribe to a bridge event. Always returns an unsubscribe, even with no bridge, so callers
+ *  never have to check before cleaning up. `replay` marks a feed as a state snapshot. */
+const on = (name, fn, replay = false) => {
+  const sub = api?.[name];
+  if (typeof sub !== 'function') return () => {};
+  if (replay) {
+    if (!tapped.has(name)) {
+      tapped.add(name);
+      sub((v) => last.set(name, v));
+    }
+    if (last.has(name)) fn(last.get(name));
+  }
+  const off = sub(fn);
+  return typeof off === 'function' ? off : () => {};
+};
+
+/** Subscribe to one of renderer.js's own CustomEvents. */
+const onWindow = (name, fn) => {
+  if (typeof window === 'undefined') return () => {};
+  const h = (e) => fn(e.detail);
+  window.addEventListener(name, h);
+  return () => window.removeEventListener(name, h);
+};
+
+export const bridge = {
+  present: !!api,
+
+  // ---- settings ----
+  features: () => call('features', {}),
+  setFeatures: (patch) => call('setFeatures', null, patch),
+  onFeatures: (fn) => on('onFeatures', fn, true),
+
+  /* ---- the radios ----
+   * radios() gives back only the kinds this machine has: a desktop with no Bluetooth radio has
+   * no `bluetooth` key at all, and that absence is the instruction — do not draw the tile. A
+   * switch that cannot do anything is worse than no switch, because it reads as broken. */
+  radios: () => call('control.radios', {}),
+  setRadio: (kind, state) => call('control.radio', null, kind, state),
+
+  /* Ending the session. Never reached except from a click the user has just made — there is no
+   * path to this from a timer, a notification, or a message. */
+  power: (action) => call('control.power', null, action),
+
+  // ---- what the machine is doing ----
+  /** cpu and ram as 0..1. */
+  onStats: (fn) => on('onStats', fn, true),
+  onNetwork: (fn) => on('onNetwork', fn, true),
+  network: () => call('network', {}),
+  onWeather: (fn) => on('onWeather', fn, true),
+  onPrivacy: (fn) => on('onPrivacy', fn, true),
+
+  /* ---- the two levels renderer.js owns ---- */
+  levels: () => (typeof window !== 'undefined' && window.islandLevels ? window.islandLevels() : { bright: -1, hasBright: false, vol: 0, muted: false }),
+  setVolume: (v) => window.islandSetVolume?.(v),
+  setBrightness: (v) => window.islandSetBrightness?.(v),
+  onLevels: (fn) => onWindow('island:levels', fn),
+
+  // ---- the clipboard the app already keeps; the panel never holds a second copy ----
+  system: {
+    snapshot: () => call('system.snapshot', {}),
+    copyClip: (i) => call('system.copyClip', null, i),
+    clearClips: () => call('system.clearClips', null),
+    /* An entry is stored truncated when it is long; `clipFull` fetches the whole thing, and is
+       only asked for when something is actually going to be done with it. */
+    clipFull: (i) => call('system.clipFull', null, i),
+    pinClip: (i, on) => call('system.pinClip', null, i, on),
+  },
+  onClipboard: (fn) => on('onClipboard', fn, true),
+
+  // ---- per-app audio ----
+  mixer: {
+    list: () => call('mixer.list', []),
+    set: (pid, level) => call('mixer.set', null, pid, level),
+    mute: (pid, state) => call('mixer.mute', null, pid, state),
+  },
+
+  // ---- other apps' notifications ----
+  onAppNotify: (fn) => on('onAppNotify', fn),
+  appNotifyOpen: (id) => call('appNotifyOpen', null, id),
+
+  // ---- prayer, media, tasks ----
+  prayer: () => call('prayerSnapshot', {}),
+  onPrayer: (fn) => on('onPrayer', fn, true),
+  onMedia: (fn) => on('onMedia', fn, true),
+  mediaCmd: (cmd) => api?.mediaCmd?.(cmd),
+  tasks: () => call('tasksList', []),
+  onTasks: (fn) => on('onTasks', fn, true),
+
+  // ---- what we keep ourselves ----
+  store: {
+    get: (ns, key, fallback = null) => call('store.get', fallback, ns, key),
+    set: (ns, key, value) => call('store.set', null, ns, key, value),
+  },
+
+  openSettings: () => api?.openSettings?.(),
+
+  /* ---- the battery ----
+   * Not through the bridge: the WebView already has it, and a reading that crosses the process
+   * boundary is a reading that can be stale. Returns an unsubscribe like everything else here. */
+  onBattery(fn) {
+    if (typeof navigator === 'undefined' || !navigator.getBattery) return () => {};
+    let cancelled = false;
+    let detach = () => {};
+    navigator.getBattery().then((b) => {
+      if (cancelled) return;
+      const emit = () => fn({ percent: Math.round(b.level * 100), charging: b.charging });
+      b.addEventListener('levelchange', emit);
+      b.addEventListener('chargingchange', emit);
+      detach = () => { b.removeEventListener('levelchange', emit); b.removeEventListener('chargingchange', emit); };
+      emit();
+    });
+    return () => { cancelled = true; detach(); };
+  },
+};
+
+/* Start recording the snapshot feeds now, not when a page first asks for one.
+ *
+ * Without this the cache above is always empty on the page that needs it most: nothing listens
+ * to stats until the System page mounts, so the recorder starts at the same moment as the page
+ * it was meant to have data ready for. Attaching at load means the panel is holding a current
+ * reading of every snapshot feed before any page opens, and a page that opens between frames
+ * draws immediately. Each tap only stores a value, so an unopened page costs nothing. */
+for (const name of SNAPSHOTS) on(name, () => {}, true);
+
+export default bridge;

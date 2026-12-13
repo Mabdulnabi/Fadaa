@@ -36,6 +36,27 @@ const PATCHES: &[(&str, &str, &str)] = &[
         "  <link rel=\"stylesheet\" href=\"style.css\">\n",
         "  <link rel=\"stylesheet\" href=\"style.css\">\n  <link rel=\"stylesheet\" href=\"miqat/miqat.css\">\n  <link rel=\"stylesheet\" href=\"miqat/fadaa.css\">\n",
     ),
+    // ---- the React panel (ui/, built by vite into pages/app/) ----
+    // Horizon's expanded panel is React; Classic's is the 1.7 page. Both ship, and which one
+    // draws is a setting, so porting a page can never take the old one away from anybody.
+    // The stylesheet goes after ours so the panel's own rules win inside #fd-root.
+    (
+        "index.html",
+        "  <link rel=\"stylesheet\" href=\"miqat/fadaa.css\">\n",
+        "  <link rel=\"stylesheet\" href=\"miqat/fadaa.css\">\n  <link rel=\"stylesheet\" href=\"app/app.css\">\n",
+    ),
+    // the panel mounts inside the island's own surface, over the layers, under nothing
+    (
+        "index.html",
+        "      <div class=\"layer l-expanded\">\n",
+        "      <div id=\"fd-root\"></div>\n      <div class=\"layer l-expanded\">\n",
+    ),
+    // a module, so it is deferred by definition and the 1.7 page is already standing when it runs
+    (
+        "index.html",
+        "</body>",
+        "  <script type=\"module\" src=\"app/app.js\"></script>\n</body>",
+    ),
     // the bar's three slots: the date on one side, the clock on the other, and the middle left
     // empty for the eyes. The weather becomes a page of the rotation instead of riding along on
     // the clock page. (docs/the-bar.md)

@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* The app mounts into the island's own surface, which already draws the sky, the rim and the
+   blur. So this root adds nothing of its own — no background, no radius, no shadow. Its only
+   job is to be exactly the size it was given and to pass the rounding down. */
+#fd-root {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  color: #F4F4F5;
+  font-family: Thmanyah, Cairo, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Every Qur'anic line, without exception, in the Hafs face it was typeset for. This is a rule
+   about the text, not about this screen: anywhere an ayah appears, it carries this class. */
+/* The 1.7 page sets `svg { fill: currentColor }` globally, which is right for its own icons
+   and wrong for every icon in here: Lucide draws with `fill="none" stroke="currentColor"`, so
+   inheriting a fill turns each one into a filled blob. Undone for this subtree only — the old
+   page keeps its rule. */
+#fd-root svg {
+  fill: none;
+  stroke: currentColor;
+  display: block;
+}
+
+.quran {
+  font-family: 'Nova Quran', serif;
+  line-height: 2.1;
+}
+
+/* Scrollbars inside the panel are a thin line that only shows while there is something to
+   scroll — a 164px page cannot spare the 12px a system scrollbar takes. */
+#fd-root ::-webkit-scrollbar { width: 4px; height: 4px; }
+#fd-root ::-webkit-scrollbar-track { background: transparent; }
+#fd-root ::-webkit-scrollbar-thumb { border-radius: 99px; background: rgba(255, 255, 255, .18); }
+#fd-root ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .32); }
+
+@media (prefers-reduced-motion: reduce) {
+  #fd-root *, #fd-root *::before, #fd-root *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}

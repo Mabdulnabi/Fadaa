@@ -283,6 +283,8 @@ let anchor = { x: window.innerWidth / 2, y: 8, docked: false, vertical: false, s
 
 function positionIsland() {
   let [w, h] = (anchor.vertical ? VDIMS : DIMS)[lastMode] || DIMS.idle;
+  // Horizon keeps a band at the foot for the pager, so the pages below it lose no height
+  if (lastMode === 'expanded' && !anchor.vertical && document.body.dataset.layout === 'horizon') { w = 614; h = 276; }
   if (lastMode === 'compact' && !anchor.vertical && island.classList.contains('c-wide')) w = COMPACT_WIDE;
   if (lastMode === 'reminder') [w, h] = state.reminderSize;
   // in the browser's address bar: a slim pill, or a thin line while the user types there
@@ -760,6 +762,8 @@ function setVolume(v) {
   state.muted = false;
   state.volLockUntil = Date.now() + 900;
   volSlider.set(state.vol);
+  if (!ctlVol.dragging) ctlVol.set(state.vol);
+  $('#ctl-vol-val').textContent = `${Math.round(state.vol * 100)}%`;
   showVolPct(state.vol, false);
   sendVol(state.vol);
 }
@@ -768,6 +772,9 @@ function showVolPct(vol, muted) {
   $('#vol-pct').textContent = muted ? 'Muted' : `${Math.round(vol * 100)}%`;
 }
 const volSlider = makeSlider($('#vol-slider'), { onInput: setVolume });
+// Control Center shows the same two levels (views/control.js). Second handles on the same
+// setters, not a second copy of the state: one lock window, one throttle, one truth.
+const ctlVol = makeSlider($('#ctl-vol'), { onInput: setVolume });
 
 $('#vol-btn').addEventListener('click', () => {
   state.muted = !state.muted;
@@ -794,8 +801,11 @@ function handleVolume(m) {
   state.vol = m.vol;
   state.muted = !!m.muted;
   if (!volSlider.dragging) volSlider.set(m.vol);
+  if (!ctlVol.dragging) ctlVol.set(m.vol);
+  $('#ctl-vol-val').textContent = state.muted ? 'Muted' : `${Math.round(m.vol * 100)}%`;
   showVolPct(m.vol, state.muted);
   if (changed && !(lastMode === 'expanded' && state.tab === 'media')) showHud('vol', m.vol, state.muted);
+  emitLevels();
 }
 
 // ---------------- brightness ----------------
@@ -809,6 +819,48 @@ const brightSlider = makeSlider($('#bright-slider'), {
   },
 });
 
+const ctlBri = makeSlider($('#ctl-bri'), {
+  onInput: (v) => {
+    state.bright = Math.round(v * 100);
+    state.brightLockUntil = Date.now() + 2500;
+    $('#bright-val').textContent = `${state.bright}%`;
+    $('#ctl-bri-val').textContent = `${state.bright}%`;
+    if (!brightSlider.dragging) brightSlider.set(v);
+    sendBright(v);
+  },
+});
+
+/* ---- the two levels, for the Horizon panel (ui/src/lib/nova.js) ----
+ *
+ * Volume and brightness are owned here and nowhere else: the state, the throttles, and the lock
+ * windows that stop the feed yanking a slider back while a thumb is still on it. The React panel
+ * asks for them through these two functions rather than keeping its own copy, for exactly the
+ * reason views/control.js borrows the old sliders by id — two copies of one level fight each
+ * other on every poll, and the loser is whichever the user is holding.
+ *
+ * bright < 0 is not a value. It is the machine saying it has no brightness to set, and the row
+ * is not drawn at all; a slider that moves and changes nothing is worse than no slider. */
+window.islandLevels = () => ({
+  bright: state.bright,
+  hasBright: state.bright >= 0,
+  vol: state.vol,
+  muted: state.muted,
+});
+window.islandSetVolume = (v) => { setVolume(v); emitLevels(); };
+window.islandSetBrightness = (v) => {
+  state.bright = Math.round(Math.max(0, Math.min(1, v)) * 100);
+  state.brightLockUntil = Date.now() + 2500;
+  $('#bright-val').textContent = `${state.bright}%`;
+  $('#ctl-bri-val').textContent = `${state.bright}%`;
+  if (!brightSlider.dragging) brightSlider.set(state.bright / 100);
+  if (!ctlBri.dragging) ctlBri.set(state.bright / 100);
+  sendBright(state.bright / 100);
+  emitLevels();
+};
+function emitLevels() {
+  window.dispatchEvent(new CustomEvent('island:levels', { detail: window.islandLevels() }));
+}
+
 function handleBrightness(m) {
   if (typeof m.bright !== 'number') return;
   $('#bright-row').hidden = m.bright < 0;
@@ -816,8 +868,11 @@ function handleBrightness(m) {
   const changed = state.bright >= 0 && m.bright !== state.bright;
   state.bright = m.bright;
   if (!brightSlider.dragging) brightSlider.set(m.bright / 100);
+  if (!ctlBri.dragging) ctlBri.set(m.bright / 100);
   $('#bright-val').textContent = `${m.bright}%`;
+  $('#ctl-bri-val').textContent = `${m.bright}%`;
   if (changed && lastMode !== 'expanded') showHud('bright', m.bright / 100);
+  emitLevels();
 }
 
 // ---------------- toasts & HUD ----------------
@@ -1059,7 +1114,7 @@ setInterval(() => {
 }, 250);
 
 // ---------------- settings ----------------
-const TAB_FEATURE = { media: 'tabMedia', apps: 'tabApps', shelf: 'tabShelf', prayer: 'tabPrayer', timer: 'tabTimer', system: 'tabSystem' };
+const TAB_FEATURE = { media: 'tabMedia', apps: 'tabApps', shelf: 'tabShelf', prayer: 'tabPrayer', timer: 'tabTimer', system: 'tabSystem', control: 'tabControl', note: 'tabNote', clip: 'tabClip', water: 'tabWater', notif: 'tabNotif', mixer: 'tabMixer' };
 
 // Hide tabs that are switched off (Downloads shows itself only around download activity).
 function refreshTabs() {
@@ -1089,6 +1144,12 @@ function applyFeatures(f) {
   // the island's theme (themes.css); a theme without glass needs no backdrop
   document.body.dataset.theme = state.features.theme || 'original';
   document.body.classList.toggle('th-solid', !getComputedStyle(document.body).getPropertyValue('--th-glass').trim());
+  /* The Mode tile. Two readers, and both are set here rather than wherever they are used:
+     `novaFocusMode` is a plain global because the app-notification toast is injected from Rust
+     into this page and has no import to reach for, and the data attribute is what the stylesheet
+     dims on in sleep. Writing them anywhere else would let the two drift apart. */
+  window.novaFocusMode = state.features.focusMode || 'normal';
+  document.body.dataset.focus = window.novaFocusMode;
   $$('[data-feat]').forEach((el) => el.classList.toggle('off', !feat(el.dataset.feat)));
   if ($('.info-slide.on')?.classList.contains('off')) showSlide(0);
   refreshTabs();

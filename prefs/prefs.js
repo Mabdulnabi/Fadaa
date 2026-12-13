@@ -64,11 +64,29 @@ $$('[data-barstyle]').forEach((b) => b.addEventListener('click', () => {
   saved();
 }));
 
+// ---- the layout of the open panel ----
+// Two shells for the same pages (views/shell.js). Classic is what the app shipped with and is
+// kept whole; Horizon is the one with a title row and a pager along the foot.
+const LAYOUTS = [
+  ['horizon', 'Horizon', 'A status line, the page\u2019s own title, and the pages along the foot'],
+  ['classic', 'Classic', 'The pill of page names across the top row'],
+];
+$('#layouts').innerHTML = LAYOUTS.map(([id, name, desc]) => `
+  <button class="bs-card lay-card" type="button" role="radio" aria-checked="false" data-layout="${id}" title="${desc}">
+    <span class="lay-sample" data-l="${id}" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="bs-name">${name}</span>
+  </button>`).join('');
+$$('[data-layout]').forEach((b) => b.addEventListener('click', () => {
+  api.setFeatures({ layout: b.dataset.layout });
+  saved();
+}));
+
 // ---- feature switches ----
 function showFeatures(f) {
   features = f;
   $$('.th-card').forEach((c) => c.setAttribute('aria-checked', String(c.dataset.theme === (f.theme || 'original'))));
   $$('[data-barstyle]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.barstyle === (f.barStyle || 'dot'))));
+  $$('[data-layout]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.layout === (f.layout || 'horizon'))));
   $$('[data-feature]').forEach((el) => { el.checked = !!f[el.dataset.feature]; });
   // child settings show only while every switch they depend on is on ("!key": while it is off)
   $$('[data-needs]').forEach((el) => el.classList.toggle('off', !el.dataset.needs.split(' ').every((k) => (k[0] === '!' ? !f[k.slice(1)] : f[k]))));
