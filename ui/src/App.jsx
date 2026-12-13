@@ -6,11 +6,15 @@ import {
 import bridge from './lib/nova';
 import Shell from './ui/Shell';
 import ClipboardPage from './pages/Clipboard';
+import Focus from './pages/Focus';
 import ControlCenter from './pages/ControlCenter';
 import Mixer from './pages/Mixer';
+import Note from './pages/Note';
 import Notifications from './pages/Notifications';
 import NowPlaying from './pages/NowPlaying';
+import Shelf from './pages/Shelf';
 import System from './pages/System';
+import Tasks from './pages/Tasks';
 import Water from './pages/Water';
 
 /* The page list, and the one subscription that feeds the header.
@@ -22,10 +26,10 @@ import Water from './pages/Water';
 const PAGES = [
   { key: 'media', label: 'Now Playing', icon: Music, page: NowPlaying },
   { key: 'control', label: 'Control Center', icon: SlidersHorizontal, page: ControlCenter },
-  { key: 'tasks', label: 'Tasks', icon: ListTodo },
-  { key: 'note', label: 'Mini Note', icon: NotebookPen },
-  { key: 'shelf', label: 'File Shelf', icon: FileStack },
-  { key: 'timer', label: 'Focus', icon: Timer },
+  { key: 'tasks', label: 'Tasks', icon: ListTodo, page: Tasks },
+  { key: 'note', label: 'Mini Note', icon: NotebookPen, page: Note },
+  { key: 'shelf', label: 'File Shelf', icon: FileStack, page: Shelf },
+  { key: 'timer', label: 'Focus', icon: Timer, page: Focus },
   { key: 'water', label: 'Water', icon: Droplets, page: Water },
   { key: 'prayer', label: 'Prayer', icon: Moon },
   { key: 'system', label: 'System', icon: Cpu, page: System },

@@ -989,6 +989,8 @@ function drawTimer() {
   $('#tm-state').textContent = t.running ? label : started ? 'Paused' : t.total ? 'Ready' : 'Pick a time';
   $('#tm-focus').classList.toggle('sel', !!t.phase);
   $('#tm-reset').disabled = !t.total;
+  // every tick and every change passes through here, so this is where the panel hears about it
+  if (window.islandTimer) emitTimer();
   return rem;
 }
 
@@ -1034,6 +1036,42 @@ $('#tm-start').addEventListener('click', () => {
   drawTimer();
   render();
 });
+
+/* ---- the timer, for the Horizon panel (ui/src/pages/Focus.jsx) ----
+ *
+ * Owned here, like the water count and the two levels. This one has more reason than either:
+ * the phase transitions, the break that starts by itself and the long one after every fourth
+ * round all live here, and so does `focusing()` — the rule that keeps reminders quiet while a
+ * focus session is running. A second timer in the panel would be a second opinion about whether
+ * you are focusing, and the one that decides whether to interrupt you would be the other one.
+ *
+ * The panel reads through these and acts through the existing buttons, so a session started
+ * from the panel is the same session, with the same scene and the same toasts, as one started
+ * from the classic tab.
+ *
+ * `remaining` is computed rather than stored while running, because `state.timer.remaining` is
+ * only brought up to date when the timer is paused. */
+window.islandTimer = () => {
+  const t = state.timer;
+  return {
+    total: t.total,
+    remaining: t.running ? Math.max(0, (t.endAt - Date.now()) / 1000) : t.remaining,
+    running: !!t.running,
+    phase: t.phase || null,
+    round: focus.round,
+    started: t.remaining > 0 && t.remaining < t.total,
+  };
+};
+/* Each of these is the click the classic tab makes, not a reimplementation of it: clicking the
+   real button keeps every side effect (the ring, the island's focus class, the scene, the
+   selected-minutes highlight) in one place. */
+window.islandTimerSet = (min) => { setTimer(min); emitTimer(); };
+window.islandTimerToggle = () => { $('#tm-start').click(); emitTimer(); };
+window.islandTimerReset = () => { $('#tm-reset').click(); emitTimer(); };
+window.islandTimerFocus = () => { $('#tm-focus').click(); emitTimer(); };
+function emitTimer() {
+  window.dispatchEvent(new CustomEvent('island:timer', { detail: window.islandTimer() }));
+}
 
 // ---- focus sessions: focus, then a break that starts by itself (longer after every 4th) ----
 const focus = { round: 0 };

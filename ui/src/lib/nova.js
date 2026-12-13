@@ -40,7 +40,7 @@ const call = async (path, fallback, ...args) => {
  * dot for something the user already saw. */
 const last = new Map();
 const tapped = new Set();
-const SNAPSHOTS = ['onStats', 'onWeather', 'onNetwork', 'onPrivacy', 'onMedia', 'onClipboard', 'onPrayer', 'onFeatures'];
+const SNAPSHOTS = ['onStats', 'onWeather', 'onNetwork', 'onPrivacy', 'onMedia', 'onClipboard', 'onPrayer', 'onFeatures', 'onShelf', 'onTasks'];
 
 /** Subscribe to a bridge event. Always returns an unsubscribe, even with no bridge, so callers
  *  never have to check before cleaning up. `replay` marks a feed as a state snapshot. */
@@ -129,6 +129,22 @@ export const bridge = {
   mediaCmd: (cmd) => api?.mediaCmd?.(cmd),
   tasks: () => call('tasksList', []),
   onTasks: (fn) => on('onTasks', fn, true),
+  taskDone: (id, done) => api?.taskDone?.(id, done),
+  taskSnooze: (id, minutes) => api?.taskSnooze?.(id, minutes),
+  tasksOpen: () => api?.tasksOpen?.(),
+
+  /* The shelf. `startDrag` hands the drag to the app, which is the only one that can give a
+     real file to another window — a drag started by the page could only carry the page's own
+     data, which is no use to the thing you are dropping it on. */
+  shelf: {
+    list: () => call('shelf.list', []),
+    remove: (p) => api?.shelf?.remove?.(p),
+    clear: () => api?.shelf?.clear?.(),
+    open: (p) => api?.shelf?.open?.(p),
+    reveal: (p) => api?.shelf?.reveal?.(p),
+    startDrag: (p) => api?.shelf?.startDrag?.(p),
+  },
+  onShelf: (fn) => on('onShelf', fn, true),
 
   // ---- what we keep ourselves ----
   store: {
