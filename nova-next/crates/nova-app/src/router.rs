@@ -274,6 +274,14 @@ pub fn handle(app: &Rc<RefCell<App>>, msg: Msg, src: Src) {
         }
         return;
     }
+    // the lyrics fetch touches the network too, and takes (url, opts) with no namespace: it
+    // keeps nothing on disk, so there is none to keep it under
+    if channel == "fetch-text" {
+        let url = args.first().and_then(Value::as_str).unwrap_or("").to_string();
+        let opts = args.get(1).cloned().unwrap_or(Value::Null);
+        later(app, id, move || crate::store::fetch_text(&url, &opts));
+        return;
+    }
     // a cached fetch may touch the network, so it goes to a worker thread
     if channel == "fetch-cache" || channel == "cache-info" || channel == "cache-clear" {
         let dir = app.borrow().core.store.file("");

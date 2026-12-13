@@ -150,6 +150,81 @@ pub fn fetch_cache(store_dir: PathBuf, ns: &str, url: &str, opts: &Value) -> Val
     }
 }
 
+/// Hosts the lyrics fetch may reach, and the scheme each is reached on. KuGou is plain `http`
+/// because that is the only way its three endpoints answer; nothing secret is sent to them and
+/// what comes back is read as text, never as markup, so a tampered answer is a wrong lyric and
+/// not a way in.
+///
+/// This list is separate from ALLOWED for one reason: `fetch-cache` writes what it downloads to
+/// disk forever, and lyrics must not be cached that way — a miss today would outlive the day the
+/// words appear. `fetch-text` keeps nothing, and the page caches the hits itself.
+const LYRIC_HOSTS: &[(&str, &str)] = &[
+    ("https", "lrclib.net"),
+    ("https", "api.betterlyrics.org"),
+    ("https", "lyrics-api.boidu.dev"),
+    ("https", "music.163.com"),
+    ("https", "c.y.qq.com"),
+    ("https", "genius.com"),
+    ("http", "mobilecdn.kugou.com"),
+    ("http", "krcs.kugou.com"),
+    ("http", "lyrics.kugou.com"),
+];
+
+/// The scheme and host of `url`, for any scheme.
+fn parts_of(url: &str) -> Option<(&str, &str)> {
+    let (scheme, rest) = url.split_once("://")?;
+    let host = rest.split(['/', '?', '#']).next()?;
+    (!host.is_empty() && !host.contains('@')).then_some((scheme, host))
+}
+
+/// `url` as text, straight from the network, for the lyrics providers. Blocking: call it from a
+/// worker thread.
+///
+/// It takes headers because these providers need them: every one wants a browser `User-Agent`,
+/// and NetEase and QQ Music answer nothing without a `Referer`. A page cannot set either itself
+/// — both are forbidden header names in `fetch` — which is the reason this lives in Rust at all
+/// and not in the page with the rest of the lyrics logic.
+///
+/// Only the names below are passed on. The caller picks their values but not which headers
+/// exist, so a page cannot reach for a cookie or an authorization header through here.
+///
+/// Answers `{ text }`, or `{ error }` with one of: "bad-url", "host-not-allowed", "too-big",
+/// "not-text", "http <status>", or whatever the request itself said.
+pub fn fetch_text(url: &str, opts: &Value) -> Value {
+    let Some((scheme, host)) = parts_of(url) else {
+        return json!({ "error": "bad-url" });
+    };
+    if !LYRIC_HOSTS.contains(&(scheme, host)) {
+        return json!({ "error": "host-not-allowed" });
+    }
+    let mut headers = String::new();
+    if let Some(given) = opts.get("headers").and_then(Value::as_object) {
+        for name in ["User-Agent", "Referer", "Accept"] {
+            if let Some(v) = given.get(name).and_then(Value::as_str) {
+                // a newline here would be a second header of the caller's choosing
+                if v.is_empty() || v.contains(['\r', '\n']) {
+                    continue;
+                }
+                headers.push_str(&format!("{name}: {v}\r\n"));
+            }
+        }
+    }
+    let r = match http::request("GET", url, &headers, None, TIMEOUT_MS) {
+        Ok(r) => r,
+        Err(e) => return json!({ "error": e }),
+    };
+    if !r.ok() {
+        return json!({ "error": format!("http {}", r.status) });
+    }
+    if r.body.len() > MAX_BYTES {
+        return json!({ "error": "too-big" });
+    }
+    match String::from_utf8(r.body) {
+        Ok(text) => json!({ "text": text }),
+        Err(_) => json!({ "error": "not-text" }),
+    }
+}
+
 /// How much of the Mushaf (or anything else) a namespace is keeping, for Settings.
 pub fn cache_info(store_dir: PathBuf, ns: &str) -> Value {
     let Some(ns) = safe(ns) else {
