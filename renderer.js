@@ -648,6 +648,12 @@ function isMediaInFront(m) {
 
 let lastTrack = null;
 let hasRealArt = false;
+/* The feed sends the thumbnail on the one tick it arrives and never again -- for a browser
+ * that is within a second of starting up. This file is alive the whole time and catches it;
+ * the React panel is built when the island opens, long after, and would never see it. So the
+ * last one is kept here for whoever asks later. */
+let lastThumb = '';
+window.islandThumb = () => lastThumb;
 bridge.onMedia((m) => {
   if (m.error) return;
   const lock = state.playLock;
@@ -669,10 +675,12 @@ bridge.onMedia((m) => {
     }
     lastTrack = key;
     hasRealArt = false;
+    lastThumb = '';
     if (key) setArt(placeholderArt(m.title + m.app));
   }
   if (m.thumb) {
     hasRealArt = true;
+    lastThumb = m.thumb;
     setArt(`data:image/png;base64,${m.thumb}`);
   }
 

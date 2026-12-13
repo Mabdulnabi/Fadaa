@@ -71,7 +71,7 @@ export default function NowPlaying() {
          * out entirely, and on a track change it sends "" on purpose. So the art has to be
          * carried forward, or it appears for one frame and then disappears. renderer.js gets
          * this for free by only ever writing to the <img> when a thumbnail arrives. */
-        const art = next.thumb === undefined ? prev?.thumb : next.thumb;
+        const art = next.thumb === undefined ? prev?.thumb ?? window.islandThumb?.() : next.thumb;
         if (l && Date.now() < l.until && next.has && next.playing !== l.playing) {
           return { ...next, thumb: art, playing: l.playing };
         }
