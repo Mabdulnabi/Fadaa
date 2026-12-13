@@ -591,6 +591,34 @@ svg.s { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: rou
 .l-vcompact.dl #vc-dl-pct { display: block; font-size: 11.5px; }
 
 /* liquid progress line along the bottom of the idle / compact pill */
+/* The track, drawn around the small island.
+ *
+ * It sits outside .clip rather than inside it: .clip hides its overflow, and a stroke centred
+ * on the edge would come back half as thick. Brass, because the island already wears two brass
+ * arcs when Najm is working -- the same engraved line, carried round the whole edge.
+ *
+ * Only while the island is small. Opened up it has a real bar with the times on it, and a
+ * second reading of the same number around the outside would only be noise. */
+.ring {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6;
+  overflow: visible; pointer-events: none; opacity: 0;
+  transition: opacity .35s var(--ease-out);
+}
+#island:not(.vertical).has-media.idle .ring,
+#island:not(.vertical).has-media.compact .ring { opacity: 1; }
+.ring path { fill: none; stroke-linecap: round; }
+.ring-track { stroke: rgba(232, 238, 255, .10); stroke-width: 1.5; }
+.ring-fill {
+  stroke: #c9a227; stroke-width: 1.5;
+  stroke-dasharray: var(--mp, 0) 1;
+  filter: drop-shadow(0 0 3px rgba(201, 162, 39, .55));
+  transition: stroke-dasharray .9s linear;
+}
+/* paused: the line stays where it stopped, and stops glowing */
+#island.has-media:not(.playing) .ring-fill { filter: none; stroke: rgba(201, 162, 39, .45); }
+/* a seek jumps; only the steady creep forward is worth easing */
+.ring-fill.jump { transition: none; }
+
 .dl-line {
   position: absolute; left: 16%; right: 16%; bottom: 1px; height: 2px; z-index: 5; border-radius: 2px;
   background: rgba(255, 255, 255, .08); overflow: hidden; opacity: 0; pointer-events: none;

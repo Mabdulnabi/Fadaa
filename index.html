@@ -9,6 +9,8 @@
 </head>
 <body>
   <div id="island" class="idle" role="region" aria-label="Dynamic Island">
+    <!-- how far into the track, drawn around the edge of the small island -->
+    <svg class="ring" aria-hidden="true"><path class="ring-track" pathLength="1"/><path class="ring-fill" pathLength="1"/></svg>
     <div class="clip">
       <!-- glass: blurred live backdrop + tint + album glow + sheen -->
       <canvas id="bd" aria-hidden="true"></canvas>

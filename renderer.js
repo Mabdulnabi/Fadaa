@@ -127,6 +127,7 @@ function render() {
   }
   island.classList.toggle('has-media', !!state.media.has);
   island.classList.toggle('playing', !!state.media.playing);
+  drawRing();
   const kind = compactKind();
   for (const el of [$('.l-compact'), $('.l-vcompact')]) {
     el.classList.toggle('timer', kind === 'timer');
@@ -695,6 +696,8 @@ bridge.onMedia((m) => {
   $('#v-media').classList.toggle('none', !m.has);
   setPlayingUI(!!m.playing);
   $('#m-progress').classList.toggle('hidden', !(m.dur > 0));
+  // the ring lives on the small island, where the frame loop and tickProgress do not run
+  setRing(m.has && m.dur > 0 ? mediaPos() / m.dur : 0);
 
   handleVolume(m);
   handleBrightness(m);
@@ -719,13 +722,73 @@ const seek = makeSlider($('#m-bar'), {
   },
 });
 
+/* The ring around the small island.
+ *
+ * The four corners are not one radius -- an island touching the top of the screen has square
+ * ones there -- so the outline is a path built from all four, not a rect with an rx. It is
+ * redrawn whenever the island changes size, which it does by animating between widths, so a
+ * ResizeObserver follows the morph rather than letting the ring snap at the end of it.
+ *
+ * pathLength="1" lets the filled part be a plain fraction: stroke-dasharray: <done> 1. */
+const ring = $('#island .ring');
+const ringPaths = $$('#island .ring path');
+const ringFill = $('#island .ring-fill');
+
+function ringPath(w, h, radii) {
+  const i = 0.75; // half the stroke, so the line sits inside the edge instead of straddling it
+  const W = Math.max(0, w - i * 2);
+  const H = Math.max(0, h - i * 2);
+  const lim = Math.min(W, H) / 2;
+  const [tl, tr, br, bl] = radii.map((v) => Math.max(0, Math.min(v, lim)));
+  return [
+    'M', i + tl, ',', i,
+    'H', i + W - tr, 'A', tr, ',', tr, ' 0 0 1 ', i + W, ',', i + tr,
+    'V', i + H - br, 'A', br, ',', br, ' 0 0 1 ', i + W - br, ',', i + H,
+    'H', i + bl, 'A', bl, ',', bl, ' 0 0 1 ', i, ',', i + H - bl,
+    'V', i + tl, 'A', tl, ',', tl, ' 0 0 1 ', i + tl, ',', i, 'Z',
+  ].join('');
+}
+
+let ringWas = '';
+function drawRing() {
+  const w = island.clientWidth;
+  const h = island.clientHeight;
+  if (!w || !h) return;
+  const cs = getComputedStyle(island);
+  const radii = ['--tl', '--tr', '--br', '--bl'].map((v) => parseFloat(cs.getPropertyValue(v)) || 0);
+  const sig = w + 'x' + h + ':' + radii.join(',');
+  if (sig === ringWas) return;
+  ringWas = sig;
+  ring.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+  const d = ringPath(w, h, radii);
+  ringPaths.forEach((el) => el.setAttribute('d', d));
+}
+if (window.ResizeObserver) new ResizeObserver(drawRing).observe(island);
+drawRing();
+
+/* A track change or a seek puts the line somewhere else entirely, and easing that would draw a
+ * sweep that never happened. Only the second-by-second creep forward is eased. */
+let ringLast = 0;
+function setRing(p) {
+  const v = Math.max(0, Math.min(1, p || 0));
+  const jump = Math.abs(v - ringLast) > 0.02;
+  ringFill.classList.toggle('jump', jump);
+  if (jump) void ringFill.getBoundingClientRect(); // let the class land before the value does
+  island.style.setProperty('--mp', v.toFixed(4));
+  ringLast = v;
+}
+
 function tickProgress() {
   const m = state.media;
-  if (!m.has || !(m.dur > 0)) return;
+  if (!m.has || !(m.dur > 0)) {
+    setRing(0);
+    return;
+  }
   const pos = seek.dragging ? parseFloat($('#m-bar').getAttribute('aria-valuenow')) / 100 * m.dur : mediaPos();
   $('#m-pos').textContent = fmt(pos);
   $('#m-dur').textContent = `-${fmt(m.dur - pos)}`;
   if (!seek.dragging) seek.set(pos / m.dur);
+  setRing(pos / m.dur);
 }
 
 $$('[data-cmd]').forEach((btn) =>
