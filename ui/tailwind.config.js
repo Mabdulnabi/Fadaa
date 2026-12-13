@@ -25,6 +25,8 @@ export default {
         // Starlight Gold (--fd-gold). Najm's colour, and the prayer page's: the times are the
         // one thing here that is warm rather than instrumental.
         gold: '#E5A93C',
+        // the same hue dark enough to read as text on the light prayer panel
+        'gold-ink': '#8A5A05',
         ok: '#13FF00',
         warn: '#FBBF24',
         bad: '#FF453A',

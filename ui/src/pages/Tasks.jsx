@@ -91,7 +91,9 @@ export default function Tasks() {
                 aria-label={t.title}
                 onClick={() => toggle(t)}
                 className={[
-                  'grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[5px] border transition-colors',
+                  // border-solid: style.css:45 (`button { border: 0 }`) kills the style, and
+                  // Tailwind's `border` only sets the width — without it nothing draws
+                  'grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[5px] border-[1.5px] border-solid transition-colors',
                   t.done ? 'border-accent bg-accent text-black' : 'border-ink-3/60 text-transparent hover:border-white',
                 ].join(' ')}
               >

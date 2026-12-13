@@ -78,6 +78,11 @@ export default function Header({
               <i className="pointer-events-none absolute right-1 top-1 h-2 w-2 rounded-full bg-accent shadow-[0_0_6px_rgba(56,189,248,.9)]" />
             )}
           </div>
+          {/* Slots a page can portal its own controls into, the way #fd-pop takes menus. A
+              prop threaded from a page up through Shell would touch all twelve for one page.
+              It belongs INSIDE this group: as a direct child of the justify-between row it was
+              spread to the middle, right on top of the absolutely-centred title. */}
+          <div id="fd-head-start" className="flex shrink-0 items-center gap-2 empty:hidden" />
         </div>
 
         <div className="absolute inset-x-20 flex min-w-0 items-center justify-center overflow-hidden">
@@ -97,6 +102,7 @@ export default function Header({
         </div>
 
         <div className="z-10 flex shrink-0 items-center gap-2">
+          <div id="fd-head-end" className="flex items-center gap-2 empty:hidden" />
           {gear}
           <RoundButton icon={ChevronRight} label="Next page" onClick={onNext} disabled={!hasNext} />
         </div>
