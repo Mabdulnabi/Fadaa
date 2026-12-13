@@ -213,9 +213,9 @@ export default function Prayer() {
           </span>
         </div>
 
-        {/* A light panel, as in the design — the one surface in this app that is not dark,
-            so everything inside it reads dark too. */}
-        <div className="flex min-w-0 flex-1 flex-col gap-1 rounded-card bg-zinc-100/95 p-1 ring-1 ring-inset ring-black/10">
+        {/* The design draws this panel light. It follows the theme instead: one white slab
+            in a dark island is a hole in it, and it would not move with the surface modes. */}
+        <div className="flex min-w-0 flex-1 flex-col gap-1 rounded-card bg-white/[0.04] p-1 ring-1 ring-inset ring-white/[0.07]">
           {list.map((r) => {
             const Icon = ICON[r.key] || Moon;
             return (
@@ -223,16 +223,16 @@ export default function Prayer() {
                 key={r.key}
                 className={[
                   'flex min-h-0 flex-1 items-center gap-1.5 rounded-[9px] ps-2 pe-1',
-                  r.state === 'next' ? 'bg-gold/25 ring-1 ring-inset ring-gold/60' : 'bg-white',
+                  r.state === 'next' ? 'bg-gold/15 ring-1 ring-inset ring-gold/35' : 'bg-s1',
                 ].join(' ')}
               >
                 <Icon
                   size={13}
                   strokeWidth={1.9}
-                  className={`shrink-0 ${r.state === 'next' ? 'text-gold-ink' : TINT[r.key] || 'text-zinc-500'} ${r.state === 'past' ? 'opacity-55' : ''}`}
+                  className={`shrink-0 ${r.state === 'next' ? 'text-gold' : TINT[r.key] || 'text-ink-3'} ${r.state === 'past' ? 'opacity-50' : ''}`}
                 />
                 <b className={`truncate text-[12px] font-semibold ${
-                  r.state === 'next' ? 'text-gold-ink' : r.state === 'past' ? 'text-zinc-400' : 'text-zinc-800'
+                  r.state === 'next' ? 'text-gold' : r.state === 'past' ? 'text-ink-3' : 'text-ink-2'
                 }`}>
                   {EN[r.key]}
                 </b>
@@ -242,7 +242,7 @@ export default function Prayer() {
                   </span>
                 )}
                 <bdi dir="ltr" className={`ms-auto shrink-0 text-[12px] font-bold tabular-nums ${
-                  r.state === 'next' ? 'text-gold-ink' : r.state === 'past' ? 'text-zinc-400' : 'text-zinc-900'
+                  r.state === 'next' ? 'text-gold' : r.state === 'past' ? 'text-ink-3' : 'text-white'
                 }`}>
                   {r.t24}
                 </bdi>
@@ -253,7 +253,7 @@ export default function Prayer() {
                   aria-label={`${r.muted ? 'Unmute' : 'Mute'} ${EN[r.key]}`}
                   onClick={() => window.islandPrayerMute?.(r.key, !r.muted)}
                   className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded transition-colors ${
-                    r.muted ? 'text-zinc-300 hover:text-zinc-600' : 'text-zinc-400 hover:text-gold-ink'
+                    r.muted ? 'text-ink-3/45 hover:text-white' : 'text-ink-3 hover:text-gold'
                   }`}
                 >
                   {r.muted ? <BellOff size={11} strokeWidth={2} /> : <Bell size={11} strokeWidth={2} />}
@@ -269,7 +269,7 @@ export default function Prayer() {
                   aria-label={`Mark ${EN[r.key]} as prayed`}
                   onClick={() => window.islandPrayerDone?.(r.key, !r.done)}
                   className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border-[1.5px] border-solid transition-colors ${
-                    r.done ? 'border-gold bg-gold text-black' : 'border-zinc-300 text-transparent hover:border-zinc-500 hover:bg-black/5'
+                    r.done ? 'border-gold bg-gold text-black' : 'border-ink-3/70 text-transparent hover:border-white hover:bg-white/10'
                   }`}
                 >
                   <Check size={11} strokeWidth={3} />
