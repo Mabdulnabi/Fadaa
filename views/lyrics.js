@@ -43,7 +43,7 @@
     // "\u0623\u0645 \u0643\u0644\u062b\u0648\u0645 \u062f\u0627\u0631\u062a \u0627\u0644\u0623\u064a\u0627\u0645" before any library will recognise it.
     let t = String(s).replace(JUNK, '');
     t = t.replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F]/gu, ' ');
-    t = t.replace(/(?:^|\s)#[^\s#]+/g, ' ');
+    t = t.replace(/#/g, ' '); // keep the word: "#Umm Kulthum" is the artist, in Latin
     t = t.replace(/\s*[-–—]\s*topic\s*$/i, '');
     t = t.replace(/\s*\|.*$/, '');
     t = t.replace(/\s*(?:feat\.?|ft\.?|featuring)\s+[^([]*$/i, '');
@@ -317,14 +317,44 @@
        * the duration -- within eight seconds of what is playing -- or on a name that still
        * looks like the one we asked for. Without one of the two this would hand back the
        * confident wrong lyric, which is worse than none. */
-      const loose = await json(`https://lrclib.net/api/search?q=${enc(`${artist} ${title}`.trim())}`, h);
-      if (!Array.isArray(loose)) return null;
-      for (const c of loose.slice(0, 8)) {
-        const d = Number(c.duration) || 0;
-        const fits = durSec > 0 && d > 0 ? Math.abs(d - durSec) <= 8 : near(c.name || c.trackName, title);
-        if (!fits) continue;
-        const r = take(c);
-        if (r) return r;
+      const sift = async (query, needDuration) => {
+        const list = await json(`https://lrclib.net/api/search?q=${enc(query)}`, h);
+        if (!Array.isArray(list)) return null;
+        for (const c of list.slice(0, 8)) {
+          const d = Number(c.duration) || 0;
+          const fits = durSec > 0 && d > 0
+            ? Math.abs(d - durSec) <= 8
+            : !needDuration && near(c.trackName || c.name, title);
+          if (!fits) continue;
+          const r = take(c);
+          if (r) return r;
+        }
+        return null;
+      };
+
+      const loose = await sift(`${artist} ${title}`.trim(), false);
+      if (loose) return loose;
+
+      /* The query above is an AND over its words, and a YouTube "artist" is the channel --
+       * "Nature of Switzerland" is in no catalogue, so every word of it only narrows the search
+       * to nothing. Dropping it is the first thing to try.
+       *
+       * Then the title's own leading words, one at a time. An upload is titled artist-first
+       * ("أم كلثوم دارت الأيام"), and the catalogue files the song under its name alone, often
+       * romanised -- "We Daret El Ayam". Searching the whole title finds a 2-minute cover;
+       * searching "دارت الأيام" finds the 40-minute recording that is actually playing.
+       *
+       * Each step gives up a word of evidence, so from here a hit is only taken when its
+       * length matches what is playing. That is what stops a shorter query handing back a
+       * different song with a similar name. */
+      const words = title.split(/\s+/).filter(Boolean);
+      const alone = await sift(title, false);
+      if (alone) return alone;
+      if (durSec > 0) {
+        for (let i = 1; i <= 3 && i < words.length - 1; i++) {
+          const r = await sift(words.slice(i).join(' '), true);
+          if (r) return r;
+        }
       }
       return null;
     },

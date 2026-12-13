@@ -10,6 +10,7 @@ const ICON_PLUS = '<svg class="s" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"
 const state = {
   hover: false,
   pinned: false,
+  holding: false,
   moving: false,
   mediaFront: false, // the player showing the media is the window in front
   dragging: false,
@@ -100,7 +101,11 @@ function currentMode() {
   if (state.reminderUntil > now && !state.pinned && !state.dragging) {
     return state.toast && now < state.toastUntil ? 'toast' : 'reminder';
   }
-  if (!state.moving && (state.hover || state.pinned || state.dragging)) return 'expanded';
+  // `holding` is a thumb that is still down on one of the island's own controls. The cursor
+  // leaves the island all the time while dragging a level -- the pointer is captured, so the
+  // drag keeps working -- and the hover poll rightly says "not over it". Closing on that would
+  // take the control out from under the thumb mid-drag.
+  if (!state.moving && (state.hover || state.pinned || state.dragging || state.holding)) return 'expanded';
   if (state.toast && now < state.toastUntil) return 'toast';
   if (now < state.peekUntil && !state.mediaFront) return 'peek';
   if (compactKind()) return 'compact';
@@ -507,6 +512,7 @@ function makeSlider(el, { onInput, onCommit } = {}) {
   };
   el.addEventListener('pointerdown', (e) => {
     dragging = true;
+    window.islandHold(true);
     el.classList.add('drag');
     el.setPointerCapture(e.pointerId);
     set(at(e));
@@ -520,6 +526,7 @@ function makeSlider(el, { onInput, onCommit } = {}) {
   const end = () => {
     if (!dragging) return;
     dragging = false;
+    window.islandHold(false);
     el.classList.remove('drag');
     onCommit?.(value);
   };
@@ -846,6 +853,16 @@ window.islandLevels = () => ({
   vol: state.vol,
   muted: state.muted,
 });
+/* Held open while a page drags one of its levels. The React panel's sliders capture the
+ * pointer the same way the ones above do, so they need the same promise: the island stays as
+ * long as the thumb is down, wherever the cursor wanders, and goes back to following the
+ * cursor the moment it is let go. */
+window.islandHold = (on) => {
+  const next = !!on;
+  if (state.holding === next) return;
+  state.holding = next;
+  render();
+};
 window.islandSetVolume = (v) => { setVolume(v); emitLevels(); };
 window.islandSetBrightness = (v) => {
   state.bright = Math.round(Math.max(0, Math.min(1, v)) * 100);

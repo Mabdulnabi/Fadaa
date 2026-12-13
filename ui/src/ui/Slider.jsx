@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 /* A level, as one line: what it is, where it sits, what it reads.
  *
@@ -28,11 +28,22 @@ export default function Slider({ icon: Icon, value, onChange, onCommit, label, f
     onChange?.(v);
   }, [levelAt, onChange]);
 
+  /* The island follows the cursor, and a captured pointer wanders off it constantly while a
+   * level is being dragged. islandHold keeps it open until the thumb is up. */
   const down = (e) => {
     dragging.current = true;
+    window.islandHold?.(true);
     e.currentTarget.setPointerCapture(e.pointerId);
     move(e);
   };
+
+  const up = () => {
+    dragging.current = false;
+    window.islandHold?.(false);
+  };
+
+  // the page can be left mid-drag (the pager answers the arrow keys): never leave it held
+  useEffect(() => () => window.islandHold?.(false), []);
 
   return (
     <div className={bare ? 'flex items-center py-1.5' : 'flex h-[29px] items-center gap-2.5 rounded-ctl bg-s1 px-3'}>
@@ -48,10 +59,12 @@ export default function Slider({ icon: Icon, value, onChange, onCommit, label, f
         onPointerDown={down}
         onPointerMove={(e) => dragging.current && move(e)}
         onPointerUp={(e) => {
-          dragging.current = false;
+          up();
           e.currentTarget.releasePointerCapture(e.pointerId);
           onCommit?.(last.current);
         }}
+        onPointerCancel={up}
+        onLostPointerCapture={up}
         onKeyDown={(e) => {
           const step = e.shiftKey ? 0.1 : 0.02;
           const to = (v) => { e.preventDefault(); e.stopPropagation(); last.current = v; onChange?.(v); onCommit?.(v); };

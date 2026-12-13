@@ -111,8 +111,11 @@ export default function NowPlaying() {
     bridge.mediaCmd(c);
   };
 
-  const vol = levels.muted ? 0 : (levels.vol ?? 0) / 100;
-  const VolIcon = levels.muted || !levels.vol ? VolumeX : levels.vol < 50 ? Volume1 : Volume2;
+  /* levels.vol is 0..1, and islandSetVolume takes 0..1 -- it is not a percentage at either
+   * end. Treating it as one made the bar sit at a hundredth of its real level and turned any
+   * drag into "set it to 1", which renderer.js clamps to full. */
+  const vol = levels.muted ? 0 : (levels.vol ?? 0);
+  const VolIcon = levels.muted || !levels.vol ? VolumeX : levels.vol < 0.5 ? Volume1 : Volume2;
 
   return (
     <div className="flex h-full w-full select-none gap-3">
@@ -194,7 +197,7 @@ export default function NowPlaying() {
           <div className="mt-0.5 flex w-full cursor-default select-none items-center gap-2 px-0.5">
             <VolIcon size={15} strokeWidth={2} className="shrink-0 text-white/45" />
             <div className="min-w-0 flex-1">
-              <Slider value={vol} onChange={(v) => bridge.setVolume(Math.round(v * 100))} bare label="Volume" />
+              <Slider value={vol} onChange={(v) => bridge.setVolume(v)} bare label="Volume" />
             </div>
           </div>
         </div>
