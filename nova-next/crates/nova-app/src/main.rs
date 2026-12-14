@@ -978,6 +978,14 @@ fn run() -> Result<(), String> {
             s.core.update_visibility();
             drop(s);
             tray::add(hwnd);
+            // Double-clicking the taskbar strip brings the island back. It runs on the strip's
+            // own thread, so it asks the UI thread to do it rather than touching the app itself.
+            {
+                let bus = app_rc.borrow().bus.clone();
+                nova_render::taskbar::on_double_click(Box::new(move || {
+                    bus.ui(|a| a.borrow_mut().core.reset_position());
+                }));
+            }
             unsafe {
                 if RegisterHotKey(Some(hwnd), HOTKEY_TOGGLE, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'I' as u32).is_err() {
                     nova_core::log::warn("Ctrl+Alt+I is taken by another app");

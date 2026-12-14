@@ -131,6 +131,11 @@ pub fn on_line(app: &Rc<RefCell<App>>, line: &Value) {
         (f.bool("taskbarStrip") || a.core.on_taskbar() || (f.bool("taskbarView") && a.core.is_line()), f.bool("noAnimations"), f.get()["theme"].as_str().unwrap_or("").to_string(), a.prayer.snapshot())
     };
     nova_sys::taskbar::WANTED.store(on, Ordering::Relaxed);
+    /* The strip takes the mouse only while the island itself is on the taskbar. The rest of the
+       time it is a sign -- what is playing, how hot the CPU is -- and the mouse belongs to the
+       taskbar underneath it. But an island dropped here has no window left to drag back, so for
+       as long as that is the case the strip is the way back: double-click it. */
+    strip::set_clickable(app.borrow().core.on_taskbar());
     ST.with(|st| {
         let mut st = st.borrow_mut();
         if !on {

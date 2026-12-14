@@ -119,6 +119,47 @@ thread_local! {
 }
 
 /// The Qur'an font's file (nova-app gives it from the embedded pages' fonts).
+/* Double-clicking the strip puts the island back.
+ *
+ * The strip is WS_EX_TRANSPARENT: the mouse goes straight through it to the taskbar, which is
+ * right while it is only saying what is playing or how hot the CPU is -- it is a sign, not a
+ * button. It is wrong in exactly one case. Drop the island on the taskbar and the island window
+ * is away; the only thing left of it is this strip, and a thing you put somewhere with the mouse
+ * has to be something you can get back with the mouse. So while the island is on the taskbar the
+ * strip stops being see-through and answers a double-click. Only then, and only a double-click,
+ * so a stray click on the taskbar still belongs to the taskbar.
+ */
+static ON_DOUBLE: std::sync::OnceLock<Box<dyn Fn() + Send + Sync>> = std::sync::OnceLock::new();
+
+/// What a double-click on the strip does. Set once, at startup.
+pub fn on_double_click(f: Box<dyn Fn() + Send + Sync>) {
+    let _ = ON_DOUBLE.set(f);
+}
+
+/// Whether the strip takes the mouse. True only while the island itself is on the taskbar.
+///
+/// Called from the app's thread; the window belongs to the strip's own thread and a window's
+/// style has to be changed there, so this only writes the wish down and `apply_clickable` acts
+/// on it the next time the strip draws (which is every half-second).
+static CLICKABLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_clickable(on: bool) {
+    CLICKABLE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn apply_clickable(hwnd: HWND) {
+    let want = CLICKABLE.load(std::sync::atomic::Ordering::Relaxed);
+    unsafe {
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        let is = ex & WS_EX_TRANSPARENT.0 == 0;
+        if is == want {
+            return;
+        }
+        let next = if want { ex & !WS_EX_TRANSPARENT.0 } else { ex | WS_EX_TRANSPARENT.0 };
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next as isize);
+    }
+}
+
 pub fn set_quran_font(bytes: &'static [u8]) {
     QURAN_BYTES.with(|b| b.set(Some(bytes)));
 }
@@ -140,6 +181,13 @@ fn has_arabic(s: &str) -> bool {
 
 unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     match m {
+        // only while the island is on the taskbar is this window even hit-testable
+        WM_LBUTTONDBLCLK => {
+            if let Some(f) = ON_DOUBLE.get() {
+                f();
+            }
+            LRESULT(0)
+        }
         WM_TIMER => {
             STRIP.with(|s| {
                 let Ok(mut s) = s.try_borrow_mut() else { return };
@@ -204,7 +252,7 @@ fn create() -> Option<Strip> {
     unsafe {
         let inst = GetModuleHandleW(None).ok()?;
         let class = w!("NovaTaskbarStrip");
-        let wc = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: inst.into(), lpszClassName: class, ..Default::default() };
+        let wc = WNDCLASSW { style: CS_DBLCLKS, lpfnWndProc: Some(wndproc), hInstance: inst.into(), lpszClassName: class, ..Default::default() };
         RegisterClassW(&wc);
         let hwnd = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
@@ -261,6 +309,8 @@ pub fn show(place: &Place, content: &Content, look: &Look, mood: Mood) {
             *s = create();
         }
         let Some(st) = s.as_mut() else { return };
+        // on this thread, which is the only one that may change this window's style
+        apply_clickable(st.hwnd);
         let same = st.content == *content && st.look == *look && st.place == *place && st.mood == mood && unsafe { IsWindowVisible(st.hwnd).as_bool() };
         st.mood = mood;
         st.content = content.clone();
