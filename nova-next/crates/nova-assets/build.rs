@@ -123,7 +123,8 @@ const PATCHES: &[(&str, &str, &str)] = &[
     (
         "preload.js",
         "  pluginSet: (id, key, value) => ipcRenderer.send('plugin-setting', id, key, value),\n",
-        "  pluginSet: (id, key, value) => ipcRenderer.send('plugin-setting', id, key, value),\n  radioOpen: () => ipcRenderer.send('radio-open'),\n  appNotifyOpen: (id) => ipcRenderer.send('app-notify-open', id),\n  radioNow: (s) => ipcRenderer.send('radio-now', s),\n  radioSuwar: () => ipcRenderer.invoke('radio-suwar'),\n  onRadioPlay: on('radio-play'),\n  pluginEnable: (id, on) => ipcRenderer.send('plugin-enable', id, on),\n  exportText: (name, body) => ipcRenderer.invoke('export-text', name, body),\n  pluginsList: () => ipcRenderer.invoke('plugins-list'),\n",
+        "  pluginSet: (id, key, value) => ipcRenderer.send('plugin-setting', id, key, value),\n  radioOpen: () => ipcRenderer.send('radio-open'),\n  appNotifyOpen: (id) => ipcRenderer.send('app-notify-open', id),\n  radioNow: (s) => ipcRenderer.send('radio-now', s),\n  radioSuwar: () => ipcRenderer.invoke('radio-suwar'),\n  onRadioPlay: on('radio-play'),\n  pluginEnable: (id, on) => ipcRenderer.send('plugin-enable', id, on),\n  exportText: (name, body) => ipcRenderer.invoke('export-text', name, body),\n  pluginsList: () => ipcRenderer.invoke('plugins-list'),
+  researchOpen: () => ipcRenderer.invoke('research-open'),\n",
     ),
     // other apps' notifications on the island, off by default (1.8)
     (
@@ -592,7 +593,7 @@ fn main() {
         writeln!(code, "    ({rel:?}, include_bytes!({path:?}), {:?}),", mime(rel)).unwrap();
     }
     code.push_str("];\n");
-    for (name, rel) in [("PRELOAD_NOVA", "preload.js"), ("PRELOAD_PREFS", "prefs/preload.js"), ("PRELOAD_MINI", "mini/preload.js"), ("PRELOAD_RADIO", "radio/preload.js"), ("PRELOAD_TASKS", "tasks/preload.js")] {
+    for (name, rel) in [("PRELOAD_NOVA", "preload.js"), ("PRELOAD_PREFS", "prefs/preload.js"), ("PRELOAD_MINI", "mini/preload.js"), ("PRELOAD_RADIO", "radio/preload.js"), ("PRELOAD_TASKS", "tasks/preload.js"), ("PRELOAD_RESEARCH", "research/preload.js")] {
         let path = abs(rel);
         let bytes = fs::read(Path::new(&path)).unwrap();
         writeln!(manifest, "{:x}  {rel}", Sha256::digest(&bytes)).unwrap();

@@ -24,6 +24,7 @@ mod screen;
 mod shot;
 mod startup;
 mod store;
+mod research;
 mod tasks;
 mod taskbar;
 mod tray;
@@ -63,6 +64,9 @@ const TIMER_DRAG: usize = 2;
 const TIMER_CAPTURE: usize = 3;
 const WM_WTSSESSION_CHANGE: u32 = 0x02B1;
 const HOTKEY_TOGGLE: i32 = 1;
+/// Ctrl+Alt+R: a decision is worth writing the moment it is taken, so the window that writes
+/// one opens from wherever the person already is.
+const HOTKEY_RESEARCH: i32 = 2;
 
 /// (1.8.7) WM_SHOW_ISLAND's answer from a copy that's fine (its page alive).
 const SHOWN_OK: usize = 0x4e4f5641; // "NOVA"
@@ -120,6 +124,7 @@ pub struct App {
     pub radio: Option<prefs::Prefs>,
     /// the Tasks window (1.8.3), open only while it shows
     pub tasks_win: Option<prefs::Prefs>,
+    pub research_win: Option<prefs::Prefs>,
     /// The island's radio: {station, surah, playing, live}, for the Radio window.
     pub radio_now: Value,
     clip_seq: Option<u64>,
@@ -414,6 +419,13 @@ extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
                 }
                 return LRESULT(0);
             }
+            WM_HOTKEY if w.0 as i32 == HOTKEY_RESEARCH => {
+                if let Some(a) = app() {
+                    if research::active(&a) {
+                        prefs::open_kind(prefs::Kind::Research, None);
+                    }
+                }
+            }
             WM_HOTKEY if w.0 as i32 == HOTKEY_TOGGLE => {
                 if let Some(a) = app() {
                     a.borrow_mut().core.toggle();
@@ -514,6 +526,7 @@ fn drain_bus(a: &Rc<RefCell<App>>) {
                 if ch == "plugins" {
                     radio::plugins_changed(a);
                     tasks::plugins_changed(a);
+                    research::plugins_changed(a);
                 }
                 // the Tasks window shows the list too
                 if ch == "tasks" {
@@ -835,7 +848,7 @@ fn run() -> Result<(), String> {
     let tasks = nova_services::tasks::Tasks::new(ctx.clone());
     let app_notify = nova_services::appnotify::AppNotify::new(ctx.clone());
     let shots = nova_services::screenshot::Screenshots::new(ctx.clone(), shelf.clone());
-    let app_rc = Rc::new(RefCell::new(App { core: core::Core::new(win, send, Store::new(dir.clone()), features), glass: glass::Glass::new(), env: None, page: None, sys, sys_lines: line_rx, bus, bus_rx, shared_features, system, prayer, network, privacy, apps, shelf, downloads, news, calendar, plugins, shots, updater, app_notify, prefs: None, radio: None, tasks_win: None, tasks, radio_now: serde_json::json!({}), clip_seq: None }));
+    let app_rc = Rc::new(RefCell::new(App { core: core::Core::new(win, send, Store::new(dir.clone()), features), glass: glass::Glass::new(), env: None, page: None, sys, sys_lines: line_rx, bus, bus_rx, shared_features, system, prayer, network, privacy, apps, shelf, downloads, news, calendar, plugins, shots, updater, app_notify, prefs: None, radio: None, tasks_win: None, research_win: None, tasks, radio_now: serde_json::json!({}), clip_seq: None }));
     APP.with(|a| *a.borrow_mut() = Some(app_rc.clone()));
 
     // HardwareMediaKeyHandling off, like nova.js: the island's own audio (Quran Radio, the adhan)
@@ -930,6 +943,9 @@ fn run() -> Result<(), String> {
             unsafe {
                 if RegisterHotKey(Some(hwnd), HOTKEY_TOGGLE, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'I' as u32).is_err() {
                     nova_core::log::warn("Ctrl+Alt+I is taken by another app");
+                }
+                if RegisterHotKey(Some(hwnd), HOTKEY_RESEARCH, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'R' as u32).is_err() {
+                    nova_core::log::warn("Ctrl+Alt+R is taken by another app");
                 }
             }
             schedule_cursor(hwnd, 40);

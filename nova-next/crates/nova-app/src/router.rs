@@ -33,6 +33,7 @@ pub enum Src {
     Mini = 2,
     Radio = 3,
     Tasks = 4,
+    Research = 5,
 }
 
 const SRC_SLOTS: u64 = 8;
@@ -67,6 +68,7 @@ pub fn answer(app: &Rc<RefCell<App>>, id: u64, v: Value) {
         2 => crate::mini::page(),
         3 => crate::prefs::page(app, crate::prefs::Kind::Radio),
         4 => crate::prefs::page(app, crate::prefs::Kind::Tasks),
+        5 => crate::prefs::page(app, crate::prefs::Kind::Research),
         _ => None,
     };
     if let Some(p) = page {
@@ -288,6 +290,18 @@ pub fn handle(app: &Rc<RefCell<App>>, msg: Msg, src: Src) {
      * its letters survive, and the extension is fixed here. A page cannot choose a folder, walk
      * out of one, or write over something by picking its name: a collision gets a number, not
      * the other file's contents. */
+    /* A picture for a record. The person chooses it in the app's own file picker, and it
+     * comes back as a data: URL -- the page never learns a path and never opens a file, so
+     * "attach a picture" cannot become "read anything on this disk". */
+    if channel == "research-image" {
+        let hwnd = app.borrow().research_win.as_ref().map(|p| p.hwnd);
+        let picked = crate::files::pick(hwnd, "Add a picture to this record", false, Some(("Pictures", "*.png;*.jpg;*.jpeg;*.gif;*.webp")));
+        later(app, id, move || match picked {
+            Some(p) => crate::store::read_picture(&p),
+            None => serde_json::json!({ "error": "cancelled" }),
+        });
+        return;
+    }
     if channel == "export-text" {
         let name = args.first().and_then(Value::as_str).unwrap_or("").to_string();
         let body = args.get(1).and_then(Value::as_str).unwrap_or("").to_string();
@@ -779,6 +793,21 @@ pub fn handle(app: &Rc<RefCell<App>>, msg: Msg, src: Src) {
         "tasks-open" => {
             if crate::tasks::active(app) {
                 crate::prefs::open_kind(crate::prefs::Kind::Tasks, None);
+            }
+            Value::Null
+        }
+        // the Research Memory window, while its plugin is on
+        "research-open" => {
+            if crate::research::active(app) {
+                crate::prefs::open_kind(crate::prefs::Kind::Research, None);
+            }
+            Value::Null
+        }
+        "research-window" => {
+            match arg0.as_str() {
+                Some("close") => crate::prefs::close_kind(crate::prefs::Kind::Research),
+                Some("minimize") => crate::prefs::minimize_kind(crate::prefs::Kind::Research),
+                _ => {}
             }
             Value::Null
         }

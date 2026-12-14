@@ -27,6 +27,7 @@ pub enum Kind {
     Settings,
     Radio,
     Tasks,
+    Research,
 }
 
 struct Spec {
@@ -45,6 +46,7 @@ fn spec(k: Kind) -> Spec {
         Kind::Settings => Spec { class: w!("FadaaSettings"), title: w!("إعدادات فضاء"), page: "prefs/index.html", bridge: Bridge::Prefs, src: Src::Prefs, size: (760, 560), min: (640, 480), log: "settings" },
         Kind::Radio => Spec { class: w!("FadaaRadio"), title: w!("Quran Radio"), page: "radio/index.html", bridge: Bridge::Radio, src: Src::Radio, size: (760, 560), min: (560, 420), log: "radio" },
         Kind::Tasks => Spec { class: w!("FadaaTasks"), title: w!("Tasks"), page: "tasks/index.html", bridge: Bridge::Tasks, src: Src::Tasks, size: (980, 640), min: (700, 480), log: "tasks" },
+        Kind::Research => Spec { class: w!("FadaaResearch"), title: w!("Research Memory"), page: "research/index.html", bridge: Bridge::Research, src: Src::Research, size: (1020, 680), min: (720, 500), log: "research" },
     }
 }
 
@@ -58,6 +60,7 @@ fn slot(a: &App, k: Kind) -> &Option<Prefs> {
         Kind::Settings => &a.prefs,
         Kind::Radio => &a.radio,
         Kind::Tasks => &a.tasks_win,
+        Kind::Research => &a.research_win,
     }
 }
 
@@ -66,6 +69,7 @@ fn slot_mut(a: &mut App, k: Kind) -> &mut Option<Prefs> {
         Kind::Settings => &mut a.prefs,
         Kind::Radio => &mut a.radio,
         Kind::Tasks => &mut a.tasks_win,
+        Kind::Research => &mut a.research_win,
     }
 }
 
@@ -81,7 +85,7 @@ fn hwnd_of(a: &Rc<RefCell<App>>, k: Kind) -> Option<HWND> {
 /// Which window `h` is.
 fn kind_of(h: HWND) -> Option<Kind> {
     let a = app()?;
-    [Kind::Settings, Kind::Radio, Kind::Tasks].into_iter().find(|k| hwnd_of(&a, *k) == Some(h))
+    [Kind::Settings, Kind::Radio, Kind::Tasks, Kind::Research].into_iter().find(|k| hwnd_of(&a, *k) == Some(h))
 }
 
 fn scale(h: HWND) -> f64 {

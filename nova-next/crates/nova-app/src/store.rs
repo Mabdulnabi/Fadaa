@@ -238,6 +238,28 @@ pub fn fetch_text(url: &str, opts: &Value) -> Value {
     }
 }
 
+/// A picture the person chose, as a data: URL.
+///
+/// Only something that really is a picture comes back: the bytes are sniffed, not the name, so
+/// a text file renamed .png is refused rather than stored as one. The cap is what a record can
+/// reasonably carry -- these are kept inside the log, and a log is something people copy about.
+pub fn read_picture(path: &str) -> Value {
+    const MAX: usize = 4 * 1024 * 1024;
+    let Ok(bytes) = fs::read(path) else { return json!({ "error": "unreadable" }) };
+    if bytes.len() > MAX {
+        return json!({ "error": "too-big" });
+    }
+    let mime = match bytes.as_slice() {
+        [0x89, b'P', b'N', b'G', ..] => "image/png",
+        [b'G', b'I', b'F', ..] => "image/gif",
+        [b'R', b'I', b'F', b'F', ..] => "image/webp",
+        [0xFF, 0xD8, ..] => "image/jpeg",
+        _ => return json!({ "error": "not-a-picture" }),
+    };
+    let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    json!({ "data": format!("data:{};base64,{}", mime, nova_sys::media::base64(&bytes)), "name": name })
+}
+
 /// Writes text to the Downloads folder and says where it went.
 ///
 /// The name is reduced to letters, digits, spaces, dots and dashes before it is used, and cut

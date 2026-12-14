@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'">
+  <title>Research Memory</title>
+  <link rel="stylesheet" href="../fonts/fonts.css">
+  <link rel="stylesheet" href="research.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-title">
+      <h1>Research Memory</h1>
+      <p id="chain" class="chain"></p>
+    </div>
+    <div class="bar-acts">
+      <button id="export" class="ghost" type="button">Export spreadsheet</button>
+      <button id="new" class="primary" type="button">New record</button>
+      <button id="min" class="icon" type="button" aria-label="Minimise">&#8211;</button>
+      <button id="close" class="icon" type="button" aria-label="Close">&#215;</button>
+    </div>
+  </header>
+
+  <main class="body">
+    <aside class="side">
+      <input id="q" class="search" type="search" placeholder="Search your decisions" autocomplete="off">
+      <div id="list" class="list"></div>
+    </aside>
+
+    <section id="sheet" class="sheet" hidden>
+      <div class="sheet-head">
+        <input id="f-decision" class="decision" type="text" dir="auto"
+               placeholder="What did you decide? e.g. raised incubation 25 &#8594; 30&#176;C">
+        <span id="rev" class="rev"></span>
+      </div>
+
+      <div class="grid">
+        <label class="row"><span>Activity</span>
+          <input id="f-activity" type="text" dir="auto" placeholder="Which experiment, sample set or stage"></label>
+        <label class="row"><span>Reason</span>
+          <textarea id="f-reason" dir="auto" rows="2" placeholder="A pilot result, a measurement problem, a supervisor, a paper"></textarea></label>
+        <label class="row"><span>Evidence</span>
+          <textarea id="f-evidence" dir="auto" rows="2" placeholder="What backs it: a reading, a reference, a lab note"></textarea></label>
+        <label class="row"><span>Impact</span>
+          <textarea id="f-impact" dir="auto" rows="2" placeholder="What it changes: the design, the sample count, the analysis"></textarea></label>
+      </div>
+
+      <div class="shots">
+        <div class="shots-head">
+          <span>Pictures</span>
+          <button id="add-img" class="ghost sm" type="button">Add a picture</button>
+        </div>
+        <div id="shots" class="shots-strip"></div>
+      </div>
+
+      <div id="past" class="past" hidden></div>
+
+      <footer class="seal-bar">
+        <span id="seal" class="seal"></span>
+        <span id="note" class="note"></span>
+        <button id="save" class="primary" type="button">Save record</button>
+      </footer>
+    </section>
+
+    <section id="blank" class="blank">
+      <p class="blank-lead">Nothing open</p>
+      <p class="blank-sub">Pick a record on the left, or start a new one. Write the decision the moment you take
+        it &#8212; in two months the files will still say what you changed; only this will say why.</p>
+    </section>
+  </main>
+
+  <script src="decisions.js" type="module"></script>
+  <script src="research.js" type="module"></script>
+</body>
+</html>

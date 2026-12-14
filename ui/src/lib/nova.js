@@ -169,6 +169,9 @@ export const bridge = {
     return all.filter((p) => p.installed);
   },
   pluginEnable: (id, on) => api?.pluginEnable?.(id, on),
+  /* The Research Memory window. The island cannot be typed into -- its window never takes the
+     keyboard -- so a record is written there, and the panel only shows what is written. */
+  researchOpen: () => call('researchOpen', null),
 
   /* Text out as a file the person keeps. The app picks the folder and cleans the name; this
      only says what to call it and what is in it. Returns the path, or '' if it did not go. */
