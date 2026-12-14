@@ -28,6 +28,16 @@ const AR = {
   send: 'أرسل ما نسخته',
   clip: 'الحافظة في الاتجاهين',
   clipSub: 'ما تنسخه هنا يصل إلى أجهزتك، والعكس',
+  inbox: 'اللي وصل',
+  inboxEmpty: 'لسه ماوصلش حاجة',
+  open: 'فتح',
+  showIn: 'افتح مكانه',
+  copy: 'نسخ',
+  toNote: 'للملاحظات',
+  gone: 'الملف مش موجود مكانه',
+  clearList: 'امسح القائمة',
+  copied: 'اتنسخ',
+  noted: 'اتحفظ في الملاحظات',
   files: 'أرسل ملفات',
   filesSub: 'ملفات أجهزتك',
   drop: 'أفلتها هنا',
@@ -56,6 +66,16 @@ const EN = {
   send: 'Send what I copied',
   clip: 'Clipboard both ways',
   clipSub: 'What you copy here goes to your devices, and back',
+  inbox: 'What arrived',
+  inboxEmpty: 'Nothing has arrived yet',
+  open: 'Open',
+  showIn: 'Show in folder',
+  copy: 'Copy',
+  toNote: 'To Mini Note',
+  gone: 'The file is not there any more',
+  clearList: 'Clear the list',
+  copied: 'Copied',
+  noted: 'Saved to Mini Note',
   files: 'Send files',
   filesSub: 'Files from your devices',
   drop: 'Let go here',
@@ -95,6 +115,8 @@ function language(lang) {
   $('#send-clip').textContent = T.send;
   $('#send-files').textContent = T.files;
   $('#t-drop').textContent = T.drop;
+  $('#t-inbox').textContent = T.inbox;
+  $('#inbox-clear').textContent = T.clearList;
   $('#foot').textContent = T.foot;
 }
 
@@ -229,6 +251,99 @@ function wire() {
   }
 }
 
+/* What arrived, and what can be done with it.
+ *
+ * Kept apart from `state`: the device state is about who is connected right now, and this is
+ * about things that are already here and stay here. A file opens or is shown in its folder, and
+ * the app refuses any path it did not write itself, so what the page can open is not the page's
+ * decision. A text can be copied again -- the clipboard took it when it landed, but a clipboard
+ * is one deep -- or kept as a note, which is the one of the two that survives the next copy.
+ */
+let inbox = [];
+
+function said(button, word) {
+  const was = button.textContent;
+  button.textContent = word;
+  button.disabled = true;
+  setTimeout(() => {
+    button.textContent = was;
+    button.disabled = false;
+  }, 1200);
+}
+
+function act(label, onClick, cls = 'btn') {
+  const b = document.createElement('button');
+  b.className = cls;
+  b.type = 'button';
+  b.textContent = label;
+  b.addEventListener('click', () => onClick(b));
+  return b;
+}
+
+function drawInbox() {
+  $('#inbox-wrap').hidden = false;
+  const box = $('#inbox');
+  box.textContent = '';
+  $('#inbox-clear').hidden = inbox.length === 0;
+
+  if (!inbox.length) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const txt = document.createElement('div');
+    txt.className = 'txt';
+    const small = document.createElement('small');
+    small.textContent = T.inboxEmpty;
+    txt.append(small);
+    row.append(txt);
+    box.append(row);
+    return;
+  }
+
+  for (const it of inbox) {
+    const row = document.createElement('div');
+    row.className = 'row';
+
+    const txt = document.createElement('div');
+    txt.className = 'txt';
+    const b = document.createElement('b');
+    b.textContent = (it.name || '').split('\n')[0] || '…';
+    b.dir = 'auto';
+    const small = document.createElement('small');
+    small.textContent = it.kind === 'file' ? (it.here === false ? T.gone : bytes(it.bytes || 0)) : when(it.at);
+    txt.append(b, small);
+    row.append(txt);
+
+    if (it.kind === 'file') {
+      if (it.here !== false) {
+        row.append(act(T.open, () => api.openFile?.(it.path)));
+        row.append(act(T.showIn, () => api.revealFile?.(it.path)));
+      }
+    } else {
+      row.append(act(T.copy, (btn) => {
+        api.copy?.(it.text || it.name || '');
+        said(btn, T.copied);
+      }));
+      row.append(act(T.toNote, async (btn) => {
+        await api.toNote?.(it.text || it.name || '');
+        said(btn, T.noted);
+      }));
+    }
+    row.append(act('\u00d7', () => api.forget?.(it.id), 'btn danger'));
+    box.append(row);
+  }
+}
+
+function when(at) {
+  const d = new Date(at || Date.now());
+  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+async function loadInbox() {
+  const r = (await api.inbox?.()) || {};
+  inbox = Array.isArray(r.items) ? r.items : [];
+  drawInbox();
+}
+
 async function main() {
   wire();
   const d = (await api.data?.()) || {};
@@ -238,6 +353,13 @@ async function main() {
   api.onState?.((s) => {
     state = s || {};
     draw();
+  });
+  await loadInbox();
+  // the app says when something lands, so the list is right without being asked again
+  api.onReceive?.(() => loadInbox());
+  $('#inbox-clear').addEventListener('click', async () => {
+    await api.clearInbox?.();
+    loadInbox();
   });
   // the app sends every change; this is only in case one is missed while the window was opening
   setInterval(refresh, 5000);

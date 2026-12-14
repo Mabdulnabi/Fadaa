@@ -54,6 +54,18 @@ const MAX_HEAD: usize = 16 * 1024;
 /// The most text one send may carry.
 const MAX_TEXT: usize = 256 * 1024;
 
+/// What arrived, kept past the session that received it.
+///
+/// A five-minute window is the right life for an open port and the wrong life for the things that
+/// came through it: a file you accepted at lunchtime is still a file you want to open at four. So
+/// the port closes on the clock and the list does not -- it is written to the app's own folder and
+/// read back whenever the window is opened.
+const INBOX_FILE: &str = "link-inbox.json";
+const INBOX_MAX: usize = 100;
+/// of a received text, what is kept to copy later. Past this it is a paste gone wrong, and the
+/// clipboard already took the whole of it when it landed.
+const KEEP_TEXT: usize = 32 * 1024;
+
 /// Private or link-local IPv4 only: the receive port is never opened on a routable address.
 fn local_ip(ip: Ipv4Addr) -> bool {
     let o = ip.octets();
@@ -173,6 +185,65 @@ pub struct Receive {
 impl Receive {
     pub fn new(ctx: Ctx) -> Arc<Receive> {
         Arc::new(Receive { ctx, live: Mutex::new(None), serving: AtomicBool::new(false), epoch: AtomicU64::new(0), on_file: Mutex::new(None) })
+    }
+
+    /// Everything that has arrived, newest first, across every session.
+    pub fn inbox(&self) -> Value {
+        let items = self.ctx.store().load(INBOX_FILE).and_then(|v| v.get("items").cloned()).unwrap_or_else(|| json!([]));
+        // a file the person has since moved or deleted is said to be gone rather than quietly
+        // offered: an Open that does nothing is worse than a line that admits the file left
+        let items: Vec<Value> = items
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|it| {
+                        let mut it = it.clone();
+                        if let Some(p) = it.get("path").and_then(Value::as_str) {
+                            let here = std::path::Path::new(p).is_file();
+                            it["here"] = json!(here);
+                        }
+                        it
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        json!({ "items": items })
+    }
+
+    fn inbox_write(&self, items: Vec<Value>) {
+        let _ = self.ctx.store().save(INBOX_FILE, &json!({ "v": 1, "items": items }));
+        self.changed();
+    }
+
+    fn inbox_push(&self, item: Value) {
+        let mut items: Vec<Value> = self
+            .ctx
+            .store()
+            .load(INBOX_FILE)
+            .and_then(|v| v.get("items").and_then(Value::as_array).cloned())
+            .unwrap_or_default();
+        items.insert(0, item);
+        items.truncate(INBOX_MAX);
+        self.inbox_write(items);
+    }
+
+    /// One line out of the list. The file itself is left where it is: this list is a record of
+    /// what arrived, and forgetting the record is not the same as throwing the file away.
+    pub fn forget(&self, id: &str) {
+        let items: Vec<Value> = self
+            .ctx
+            .store()
+            .load(INBOX_FILE)
+            .and_then(|v| v.get("items").and_then(Value::as_array).cloned())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|it| it.get("id").and_then(Value::as_str) != Some(id))
+            .collect();
+        self.inbox_write(items);
+    }
+
+    pub fn clear_inbox(&self) {
+        self.inbox_write(Vec::new());
     }
 
     /// What the island draws: the address, the QR, how long is left, and what has arrived.
@@ -373,7 +444,15 @@ impl Receive {
                     let text = String::from_utf8_lossy(&buf).to_string();
                     if !text.is_empty() {
                         nova_sys::clip::write_text(&text);
-                        self.arrived(json!({ "kind": "text", "name": text.chars().take(200).collect::<String>(), "at": now_ms() }));
+                        self.arrived(json!({
+                            "id": format!("r{}", digits(10)),
+                            "kind": "text",
+                            "name": text.chars().take(200).collect::<String>(),
+                            // kept whole so it can be copied or sent on later; the clipboard got
+                            // it the moment it landed, but a clipboard is one deep
+                            "text": text.chars().take(KEEP_TEXT).collect::<String>(),
+                            "at": now_ms(),
+                        }));
                     }
                 }
                 let _ = sock.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok");
@@ -389,7 +468,7 @@ impl Receive {
                         if let Some(f) = self.on_file.lock().unwrap().as_ref() {
                             f(&path);
                         }
-                        self.arrived(json!({ "kind": "file", "name": name, "path": path, "bytes": len, "at": now_ms() }));
+                        self.arrived(json!({ "id": format!("r{}", digits(10)), "kind": "file", "name": name, "path": path, "bytes": len, "at": now_ms() }));
                         let _ = sock.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok");
                     }
                     None => {
@@ -425,10 +504,10 @@ impl Receive {
 
     fn arrived(&self, item: Value) {
         if let Some(s) = self.live.lock().unwrap().as_mut() {
-            s.got.insert(0, item);
+            s.got.insert(0, item.clone());
             s.got.truncate(20);
         }
-        self.changed();
+        self.inbox_push(item);
     }
 
     /// The page the phone lands on. It is served from this PC and nowhere else, so it carries no
@@ -447,6 +526,20 @@ fn html(s: &str) -> String {
 }
 
 /// Where what arrives lands.
+/// True when this path is one the inbox itself put there.
+///
+/// The window names a path and the app opens it, so the app has to be the one that decides what
+/// may be opened: a page that could name any path would be a page that could open anything on
+/// this disk. Only the two folders فضاء Link writes into count, and only a file that is still
+/// there.
+pub fn ours(path: &str) -> bool {
+    // resolved first, both sides. Compared as written, "Fadaa Link\..\anything" starts with the
+    // inbox folder component for component and would have walked straight back out of it; a
+    // resolved path has no ".." left to walk with.
+    let Ok(p) = std::fs::canonicalize(path) else { return false };
+    p.is_file() && [Into::Folder, Into::Shelf].into_iter().any(|i| std::fs::canonicalize(inbox(i)).is_ok_and(|d| p.starts_with(d)))
+}
+
 fn inbox(into: Into) -> std::path::PathBuf {
     let home = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into());
     let d = std::path::Path::new(&home).join("Downloads");
@@ -632,6 +725,32 @@ mod qr_shape {
                 assert!(back[(cy + 6) * w + cx + i], "finder bottom edge at {cx},{cy}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod opening {
+    use super::*;
+
+    /// The window hands the app a path and the app opens it, so the app has to be the one that
+    /// says no. A path that walks out of the inbox with ".." is still a path out of the inbox.
+    #[test]
+    fn nothing_outside_the_inbox_can_be_opened() {
+        let dir = inbox(Into::Folder);
+        std::fs::create_dir_all(&dir).ok();
+        let inside = dir.join("ours-test.txt");
+        std::fs::write(&inside, b"x").ok();
+
+        let outside = dir.join("..").join("ours-test-outside.txt");
+        std::fs::write(&outside, b"x").ok();
+
+        assert!(ours(&inside.to_string_lossy()), "a file the inbox wrote is ours");
+        assert!(!ours(&outside.to_string_lossy()), "a file one level up is not, however it is spelled");
+        assert!(!ours(&dir.to_string_lossy()), "the folder itself is not a file to open");
+        assert!(!ours("C:\\Windows\\System32\\drivers\\etc\\hosts"), "nothing elsewhere on this disk");
+
+        std::fs::remove_file(&inside).ok();
+        std::fs::remove_file(&outside).ok();
     }
 }
 

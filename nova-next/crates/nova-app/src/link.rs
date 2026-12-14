@@ -132,6 +132,46 @@ pub fn channel(a: &Rc<RefCell<App>>, channel: &str, args: &[Value]) -> Option<Va
             r.stop();
             Value::Null
         }
+        /* What has arrived, across every session -- the port closes on a clock, the things that
+         * came through it do not. The list is the window's; the files stay in Downloads. */
+        "receive-inbox" => a.borrow().receive.inbox(),
+        "receive-open" | "receive-reveal" => {
+            let p = arg0.as_str().unwrap_or("").to_string();
+            // only a file فضاء Link put there: the page names a path, the app decides
+            if nova_services::receive::ours(&p) {
+                if channel == "receive-open" {
+                    crate::files::open(&p);
+                } else {
+                    crate::files::reveal(&p);
+                }
+            }
+            Value::Null
+        }
+        "receive-forget" => {
+            a.borrow().receive.forget(arg0.as_str().unwrap_or(""));
+            Value::Null
+        }
+        "receive-clear" => {
+            a.borrow().receive.clear_inbox();
+            Value::Null
+        }
+        /* A text that arrived, kept: Mini Note's own store, the same shape its page writes, so
+         * the note is simply there the next time that tab is opened. The clipboard already had
+         * the text the moment it landed -- this is for the ones worth keeping. */
+        "receive-to-note" => {
+            let text = arg0.as_str().unwrap_or("").to_string();
+            if text.trim().is_empty() {
+                return Some(json!(false));
+            }
+            let app = a.borrow();
+            let mut doc = crate::store::get(&app.core.store, "notes", "mini");
+            let mut items = doc.get("items").and_then(Value::as_array).cloned().unwrap_or_default();
+            let id = format!("n{:x}{:04x}", nova_services::ctx::now_ms() as u64, items.len() % 0x10000);
+            items.insert(0, json!({ "id": id, "text": text, "pin": false, "at": nova_services::ctx::now_ms() }));
+            items.truncate(200);
+            doc = json!({ "v": 1, "items": items });
+            json!(crate::store::set(&app.core.store, "notes", "mini", &doc))
+        }
         "link-open" => {
             if active(a) {
                 crate::prefs::open_kind(Kind::Link, None);

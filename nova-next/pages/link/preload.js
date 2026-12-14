@@ -35,5 +35,16 @@ contextBridge.exposeInMainWorld('link', {
   sendBlob: (name, base64) => ipcRenderer.invoke('link-send-blob', name, base64),
   reveal: (path) => ipcRenderer.invoke('link-reveal', path),
 
+  /* What has arrived, kept past the five minutes the port was open for. The page names a path
+     only to open or show a file, and the app refuses any path فضاء Link did not write itself. */
+  inbox: () => ipcRenderer.invoke('receive-inbox'),
+  onReceive: on('receive'),
+  openFile: (path) => ipcRenderer.invoke('receive-open', path),
+  revealFile: (path) => ipcRenderer.invoke('receive-reveal', path),
+  forget: (id) => ipcRenderer.invoke('receive-forget', id),
+  clearInbox: () => ipcRenderer.invoke('receive-clear'),
+  toNote: (text) => ipcRenderer.invoke('receive-to-note', text),
+  copy: (text) => ipcRenderer.send('copy-text', text),
+
   window: (action) => ipcRenderer.invoke('link-window', action),
 });
