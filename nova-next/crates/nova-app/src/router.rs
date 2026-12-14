@@ -282,6 +282,18 @@ pub fn handle(app: &Rc<RefCell<App>>, msg: Msg, src: Src) {
         later(app, id, move || crate::store::fetch_text(&url, &opts));
         return;
     }
+    /* Writing a page's text out as a file the person keeps.
+     *
+     * It goes to Downloads under a name this side decides -- the page supplies a name, but only
+     * its letters survive, and the extension is fixed here. A page cannot choose a folder, walk
+     * out of one, or write over something by picking its name: a collision gets a number, not
+     * the other file's contents. */
+    if channel == "export-text" {
+        let name = args.first().and_then(Value::as_str).unwrap_or("").to_string();
+        let body = args.get(1).and_then(Value::as_str).unwrap_or("").to_string();
+        later(app, id, move || crate::store::export_text(&name, &body));
+        return;
+    }
     if channel == "fetch-favicon" {
         let dir = app.borrow().core.store.file("");
         let host = args.first().and_then(Value::as_str).unwrap_or("").to_string();

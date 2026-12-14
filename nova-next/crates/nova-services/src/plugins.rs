@@ -28,8 +28,13 @@ const RADIO_BUNDLE: &str = include_str!("../../../plugins/quran-radio.nvp");
 /// Tasks (1.8.3): the to-do list, built in like the radio
 pub const TASKS_ID: &str = "tasks";
 const TASKS_BUNDLE: &str = include_str!("../../../plugins/tasks.nvp");
+/// Research Memory: a log of the decisions taken during a piece of research -- what was changed,
+/// why, on what evidence -- written at the moment, because that is the only moment the reason is
+/// still known. Built in like the others; removable like the others.
+pub const RESEARCH_ID: &str = "research-memory";
+const RESEARCH_BUNDLE: &str = include_str!("../../../plugins/research-memory.nvp");
 /// The plugins that come with the app: installed and on unless the user removed them.
-const BUILTINS: &[(&str, &str)] = &[(RADIO_ID, RADIO_BUNDLE), (TASKS_ID, TASKS_BUNDLE)];
+const BUILTINS: &[(&str, &str)] = &[(RADIO_ID, RADIO_BUNDLE), (TASKS_ID, TASKS_BUNDLE), (RESEARCH_ID, RESEARCH_BUNDLE)];
 
 fn builtin_bundle(id: &str) -> Option<&'static str> {
     BUILTINS.iter().find(|(i, _)| *i == id).map(|(_, b)| *b)
@@ -158,6 +163,8 @@ pub fn check_bundle(bundle: &Value) -> Option<Value> {
     let content = match m["kind"].as_str() {
         Some("radio") => check_radio(m)?,
         Some("tasks") => Map::new(),
+        // Research Memory: the island keeps the decision log; the plugin only turns it on
+        Some("research-log") => Map::new(),
         _ => return None,
     };
     let mut out = json!({ "id": m["id"], "kind": m["kind"], "version": m["version"], "name": text(&m["name"], 40), "description": text(&m["description"], 160), "settings": check_settings(&m["settings"]) });

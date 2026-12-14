@@ -238,6 +238,41 @@ pub fn fetch_text(url: &str, opts: &Value) -> Value {
     }
 }
 
+/// Writes text to the Downloads folder and says where it went.
+///
+/// The name is reduced to letters, digits, spaces, dots and dashes before it is used, and cut
+/// short -- a page asking to write "..\\..\\startup\\x" gets a file called that, in
+/// Downloads, rather than a file anywhere else. The suffix is always .csv. An existing file is
+/// never written over: the name gets a number instead.
+pub fn export_text(name: &str, body: &str) -> Value {
+    const MAX: usize = 8 * 1024 * 1024;
+    if body.len() > MAX {
+        return json!({ "error": "too-big" });
+    }
+    let stem: String = name
+        .trim_end_matches(".csv")
+        .chars()
+        .filter(|c| c.is_alphanumeric() || " .-_".contains(*c))
+        .take(60)
+        .collect();
+    let stem = stem.trim().trim_matches('.').to_string();
+    let stem = if stem.is_empty() { "export".to_string() } else { stem };
+    let dir = PathBuf::from(nova_services::downloads::downloads_folder());
+    if !dir.is_dir() {
+        return json!({ "error": "no-folder" });
+    }
+    let mut file = dir.join(format!("{stem}.csv"));
+    let mut n = 2;
+    while file.exists() && n < 100 {
+        file = dir.join(format!("{stem} ({n}).csv"));
+        n += 1;
+    }
+    match fs::write(&file, body) {
+        Ok(()) => json!({ "path": file.to_string_lossy() }),
+        Err(e) => json!({ "error": e.to_string() }),
+    }
+}
+
 /// A site's own mark, as a data: URL.
 ///
 /// The page hands over a host and gets back that host's favicon -- the real logo, served by

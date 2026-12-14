@@ -123,7 +123,7 @@ const PATCHES: &[(&str, &str, &str)] = &[
     (
         "preload.js",
         "  pluginSet: (id, key, value) => ipcRenderer.send('plugin-setting', id, key, value),\n",
-        "  pluginSet: (id, key, value) => ipcRenderer.send('plugin-setting', id, key, value),\n  radioOpen: () => ipcRenderer.send('radio-open'),\n  appNotifyOpen: (id) => ipcRenderer.send('app-notify-open', id),\n  radioNow: (s) => ipcRenderer.send('radio-now', s),\n  radioSuwar: () => ipcRenderer.invoke('radio-suwar'),\n  onRadioPlay: on('radio-play'),\n",
+        "  pluginSet: (id, key, value) => ipcRenderer.send('plugin-setting', id, key, value),\n  radioOpen: () => ipcRenderer.send('radio-open'),\n  appNotifyOpen: (id) => ipcRenderer.send('app-notify-open', id),\n  radioNow: (s) => ipcRenderer.send('radio-now', s),\n  radioSuwar: () => ipcRenderer.invoke('radio-suwar'),\n  onRadioPlay: on('radio-play'),\n  pluginEnable: (id, on) => ipcRenderer.send('plugin-enable', id, on),\n  exportText: (name, body) => ipcRenderer.invoke('export-text', name, body),\n  pluginsList: () => ipcRenderer.invoke('plugins-list'),\n",
     ),
     // other apps' notifications on the island, off by default (1.8)
     (

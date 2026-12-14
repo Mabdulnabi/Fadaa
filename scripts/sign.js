@@ -11,7 +11,9 @@ const crypto = require('crypto');
 const { canonical, verify } = require('../signing');
 
 const root = path.join(__dirname, '..');
-const keyFile = path.join(root, 'keys', 'nova-signing-private.pem');
+// The key never lives in the repository. FADAA_KEY says where it is; the old in-tree path is
+// still accepted so an existing checkout keeps working, but nothing is ever written there.
+const keyFile = process.env.FADAA_KEY || path.join(root, 'keys', 'nova-signing-private.pem');
 if (!fs.existsSync(keyFile)) {
   console.error(`No private key at ${keyFile}`);
   process.exit(1);

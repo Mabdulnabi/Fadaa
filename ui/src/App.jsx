@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bell, Clipboard, Cpu, Droplets, FileStack, ListTodo, Moon, Music,
   NotebookPen, SlidersHorizontal, Timer, Sun, Cloud, CloudRain, CloudSnow, CloudFog, CloudLightning,
+  Package, FlaskConical,
 } from 'lucide-react';
 import bridge from './lib/nova';
 import Shell from './ui/Shell';
@@ -9,6 +10,8 @@ import ClipboardPage from './pages/Clipboard';
 import Focus from './pages/Focus';
 import ControlCenter from './pages/ControlCenter';
 import Mixer from './pages/Mixer';
+import Plugins from './pages/Plugins';
+import Research from './pages/Research';
 import Note from './pages/Note';
 import Notifications from './pages/Notifications';
 import Prayer from './pages/Prayer';
@@ -37,6 +40,13 @@ const PAGES = [
   { key: 'clip', label: 'Clipboard', icon: Clipboard, page: ClipboardPage },
   { key: 'notif', label: 'Notifications', icon: Bell, page: Notifications },
   { key: 'mixer', label: 'Volume Mixer', icon: SlidersHorizontal, page: Mixer },
+  { key: 'plugins', label: 'Plugins', icon: Package, page: Plugins },
+];
+
+/* A plugin's own page, which is only there while its plugin is. The tab appearing and
+   disappearing is the point: a tab for something that has been removed is a dead end. */
+const PLUGIN_PAGES = [
+  { id: 'research-memory', after: 'plugins', tab: { key: 'research', label: 'Research Memory', icon: FlaskConical, page: Research } },
 ];
 
 /* The weather feed names a condition; these are the faces we give those names. Anything the
@@ -78,8 +88,30 @@ export default function App() {
     return () => { clearTimeout(timer); offs.forEach((off) => off()); };
   }, []);
 
+  /* The tabs a plugin brings, folded in where they belong. Read once on the way in and again
+     whenever the panel comes back to the front, because a plugin is added or removed in the
+     Settings window, which this page never hears from directly. */
+  const [active, setActive] = useState([]);
+  useEffect(() => {
+    const read = () => Promise.resolve(bridge.plugins()).then((l) => setActive(Array.isArray(l) ? l : []));
+    read();
+    const on = () => document.visibilityState === 'visible' && read();
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
+
+  const tabs = useMemo(() => {
+    const out = [...PAGES];
+    for (const { id, after, tab } of PLUGIN_PAGES) {
+      if (!active.some((p) => p.id === id && p.enabled !== false)) continue;
+      const at = out.findIndex((t) => t.key === after);
+      out.splice(at < 0 ? out.length : at + 1, 0, tab);
+    }
+    return out;
+  }, [active]);
+
   return (
-    <Shell tabs={PAGES} status={status} onReadNotifs={() => patch({ unread: 0 })}>
+    <Shell tabs={tabs} status={status} onReadNotifs={() => patch({ unread: 0 })}>
       {({ page, settings, bell }) => {
         if (settings) return <Blank what="Settings" />;
         if (bell) return <Blank what="Notifications" />;

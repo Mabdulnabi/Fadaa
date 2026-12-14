@@ -1,0 +1,8 @@
+{
+  "id": "research-memory",
+  "name": "Research Memory",
+  "kind": "research-log",
+  "version": "1.0.0",
+  "description": "A decision log for your research: what you changed, why, and on what evidence -- written at the moment, and never rewritten",
+  "settings": []
+}

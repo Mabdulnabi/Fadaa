@@ -159,6 +159,24 @@ export const bridge = {
     set: (ns, key, value) => call('store.set', null, ns, key, value),
   },
 
+  // ---- plugins: what is installed, and switching one off without leaving the island ----
+  plugins: () => call('plugins', []),
+  /* Everything installed, switched on or not -- active() only reports the ones that are on, and
+     a row that vanishes when you switch it off is no way to switch it back. */
+  pluginsInstalled: async () => {
+    const r = await call('pluginsList', null);
+    const all = Array.isArray(r?.plugins) ? r.plugins : [];
+    return all.filter((p) => p.installed);
+  },
+  pluginEnable: (id, on) => api?.pluginEnable?.(id, on),
+
+  /* Text out as a file the person keeps. The app picks the folder and cleans the name; this
+     only says what to call it and what is in it. Returns the path, or '' if it did not go. */
+  exportText: async (name, body) => {
+    const r = await call('exportText', null, name, body);
+    return (r && r.path) || '';
+  },
+
   openSettings: () => api?.openSettings?.(),
 
   /* ---- the battery ----
