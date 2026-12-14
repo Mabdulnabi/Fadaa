@@ -11,8 +11,11 @@
  * the clipboard and puts it on the wire — a page that could read what you copied, whenever it
  * liked, would be a different and much larger thing.
  */
-import { useEffect, useState } from 'react';
-import { FileDown, Link2, Link2Off, Clipboard, Upload, QrCode } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Link2, Link2Off, Clipboard, Upload, QrCode, X, ExternalLink, FolderOpen, NotebookPen,
+  File, FileImage, FileAudio, FileVideo, FileArchive, FileText, FileX2, Quote,
+} from 'lucide-react';
 
 import bridge from '../lib/nova';
 import ReceiveFromPhone from '../ui/ReceiveFromPhone';
@@ -21,12 +24,50 @@ const bytes = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.m
 
 const clock = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
 
+/* One verb under a tile. Glyph only -- the tile is already narrow and the word is in the
+   tooltip, which is where a verb belongs when the thing it acts on is right above it. */
+function Tap({ title, onClick, danger, children }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      onClick={onClick}
+      className={`grid h-5 w-5 place-items-center rounded-[6px] text-ink-3 transition-colors hover:text-white ${danger ? 'hover:bg-bad' : 'hover:bg-s1-hi'}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+const BY_EXT = [
+  [/\.(png|jpe?g|gif|webp|bmp|heic|svg)$/i, FileImage],
+  [/\.(mp3|wav|m4a|flac|ogg|opus)$/i, FileAudio],
+  [/\.(mp4|mov|mkv|avi|webm)$/i, FileVideo],
+  [/\.(zip|rar|7z|tar|gz)$/i, FileArchive],
+  [/\.pdf$/i, FileText],
+];
+const iconFor = (name) => (BY_EXT.find(([re]) => re.test(name || '')) || [, File])[1];
+
 export default function Link() {
   const [s, setS] = useState({});
   /* "Receive from Phone" takes the whole tab while it is open, because what it shows is a code
      to be read across a room and a square to be pointed at — both of which want the room this
      panel has, and neither of which is worth half of it. */
   const [receiving, setReceiving] = useState(false);
+
+  /* What arrived, which outlives the session that received it and so is asked for separately
+     from the device state above. */
+  const [got, setGot] = useState([]);
+  const readInbox = useCallback(
+    () => Promise.resolve(bridge.receive.inbox()).then((r) => setGot(Array.isArray(r?.items) ? r.items : [])),
+    [],
+  );
+  useEffect(() => {
+    readInbox();
+    const off = bridge.onReceive(() => readInbox());
+    return () => off?.();
+  }, [readInbox]);
 
   useEffect(() => {
     const read = () => Promise.resolve(bridge.link.state()).then((v) => setS(v || {}));
@@ -110,38 +151,56 @@ export default function Link() {
         </button>
       </div>
 
-      {/* what came the other way */}
-      <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1">
-        {!last && (
+      {/* What arrived, as a set of things to pick from rather than a column to read. The window
+          has the same grid; this is the short version of it, for the glance the island is for. */}
+      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        {got.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 px-5 text-center">
-            <p className="text-[12px] text-ink-2">{paired.length ? 'Nothing has arrived yet' : 'No paired devices yet'}</p>
+            <p className="text-[12px] text-ink-2">Nothing has arrived yet</p>
             <button
               type="button"
-              onClick={() => bridge.link.open()}
+              onClick={() => setReceiving(true)}
               className="mt-1.5 rounded-ctl bg-s1 px-3 py-1 text-[11px] font-semibold text-ink-2 transition-colors hover:bg-s1-hi hover:text-white"
             >
-              {paired.length ? 'Link another device' : 'Link a phone'}
+              Receive from Phone
             </button>
           </div>
-        )}
-
-        {last && (
-          <button
-            type="button"
-            onClick={() => (last.path ? bridge.link.reveal(last.path) : bridge.link.open())}
-            className="flex items-start gap-2 rounded-ctl bg-s1 px-2.5 py-2 text-start transition-colors hover:bg-s1-hi"
-          >
-            <span className="mt-px grid h-6 w-6 shrink-0 place-items-center rounded-ctl bg-s2 text-ink-3">
-              {last.kind === 'file' ? <FileDown size={12} strokeWidth={2.2} /> : <Clipboard size={12} strokeWidth={2.2} />}
-            </span>
-            <span className="min-w-0 flex-1">
-              <b dir="auto" className="block break-words text-[11.5px] font-normal leading-relaxed text-ink line-clamp-3">{last.text}</b>
-              <small className="block text-[10px] text-ink-3">
-                {last.kind === 'file' ? bytes(last.bytes || 0) : 'What you copy here goes to your devices, and back'}
-                {last.at ? ` · ${clock(last.at)}` : ''}
-              </small>
-            </span>
-          </button>
+        ) : (
+          <div className="grid grid-cols-3 gap-1.5">
+            {got.map((it) => {
+              const gone = it.kind === 'file' && it.here === false;
+              const Ico = gone ? FileX2 : it.kind === 'file' ? iconFor(it.name) : Quote;
+              return (
+                <div key={it.id} className={`flex flex-col items-center gap-1 rounded-ctl bg-s1 p-2 ${gone ? 'opacity-50' : ''}`}>
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-ctl bg-s2 text-ink-2">
+                    <Ico size={15} strokeWidth={1.9} />
+                  </span>
+                  <b dir="auto" className="w-full break-words text-center text-[10px] font-semibold leading-tight text-ink line-clamp-2">
+                    {(it.name || '').split('\n')[0]}
+                  </b>
+                  <small dir={gone ? 'auto' : 'ltr'} className="text-[9px] text-ink-3">
+                    {gone ? 'Not there any more' : it.kind === 'file' ? bytes(it.bytes || 0) : clock(it.at)}
+                  </small>
+                  <div className="flex w-full justify-center gap-0.5 border-t border-white/5 pt-1">
+                    {it.kind === 'file' ? (
+                      gone ? null : (
+                        <>
+                          <Tap title="Open" onClick={() => bridge.receive.open(it.path)}><ExternalLink size={11} strokeWidth={2.2} /></Tap>
+                          <Tap title="Folder" onClick={() => bridge.receive.reveal(it.path)}><FolderOpen size={11} strokeWidth={2.2} /></Tap>
+                        </>
+                      )
+                    ) : (
+                      <>
+                        <Tap title="Copy" onClick={() => bridge.copyText(it.text || it.name || '')}><Clipboard size={11} strokeWidth={2.2} /></Tap>
+                        <Tap title="Note" onClick={() => bridge.receive.toNote(it.text || it.name || '')}><NotebookPen size={11} strokeWidth={2.2} /></Tap>
+                      </>
+                    )}
+                    <Tap title="Remove" danger onClick={() => bridge.receive.forget(it.id).then(readInbox)}><X size={11} strokeWidth={2.2} /></Tap>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
 

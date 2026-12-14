@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>Fadaa</title>
+<title>Fadaa link</title>
 <style>
   /* Served by the PC the phone is sending to, over the local Wi-Fi. No font, no script and no
      picture from anywhere else: the page has no address but the one it came from. */
@@ -106,6 +106,19 @@
   }
   .go.ready { background: var(--on); color: #fff; }
   .foot { text-align: center; font-size: 11.5px; color: var(--text-3); }
+
+  /* ---- what the laptop is offering ---- */
+  .from-pc { margin-top: 22px; }
+  .from-pc h2 { margin: 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--text-3); }
+  .out {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px;
+    color: inherit; text-decoration: none;
+  }
+  .out b { display: block; font-size: 14px; font-weight: 600; word-break: break-word; }
+  .out small { display: block; font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+  .out .grab { margin-inline-start: auto; flex: none; border: 0; border-radius: 10px; padding: 9px 14px;
+               background: var(--on); color: #fff; font: 600 13px/1 inherit; font-family: inherit; }
 </style>
 </head>
 <body>
@@ -113,7 +126,7 @@
   <div class="head">
     <i class="logo" aria-hidden="true"></i>
     <div>
-      <b>&#1601;&#1590;&#1575;&#1569;<span class="badge">LINK</span></b>
+      <b>Fadaa<span class="badge">LINK</span></b>
       <small>Send Files to Laptop</small>
     </div>
   </div>
@@ -139,6 +152,11 @@
   <div class="list" id="list"></div>
 
   <button class="go" id="go" type="button">Select the file to get started</button>
+
+  <section class="from-pc" id="from-pc" hidden>
+    <h2>Waiting on the laptop</h2>
+    <div class="list" id="outbox"></div>
+  </section>
   <p class="foot">&#128274; Direct transfer via local Wi-Fi &middot; Secure without internet</p>
 
 <script>
@@ -207,6 +225,65 @@
     if (picked.length) { picked = []; $('file').value = ''; }
     draw();
   });
+
+  /* The other direction: the laptop puts things down on this page and the phone takes what it
+     wants. Asked for again every couple of seconds -- a phone that locked and woke should find
+     the list as it is now, not as it was. A file is an ordinary download, so the phone's own
+     downloads handle it; a text is copied here. */
+  function outbox() {
+    fetch(base + '/outbox').then(function (r) { return r.json(); }).then(function (o) {
+      var items = (o && o.items) || [];
+      $('from-pc').hidden = items.length === 0;
+      var box = $('outbox');
+      box.textContent = '';
+      items.forEach(function (it) {
+        var row = document.createElement('div');
+        row.className = 'out';
+        var txt = document.createElement('div');
+        var b = document.createElement('b');
+        b.textContent = it.name || '';
+        b.dir = 'auto';
+        var small = document.createElement('small');
+        small.textContent = it.kind === 'file' ? human(it.bytes || 0) : 'Text';
+        txt.appendChild(b);
+        txt.appendChild(small);
+        row.appendChild(txt);
+
+        if (it.kind === 'file') {
+          var a = document.createElement('a');
+          a.className = 'grab';
+          a.href = base + '/take?id=' + encodeURIComponent(it.id);
+          a.setAttribute('download', it.name || '');
+          a.textContent = 'Save';
+          row.appendChild(a);
+        } else {
+          var btn = document.createElement('button');
+          btn.className = 'grab';
+          btn.type = 'button';
+          btn.textContent = 'Copy';
+          btn.addEventListener('click', function () {
+            var t = it.text || it.name || '';
+            var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1200); };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(t).then(done, done);
+            } else {
+              var ta = document.createElement('textarea');
+              ta.value = t;
+              document.body.appendChild(ta);
+              ta.select();
+              try { document.execCommand('copy'); } catch (e) {}
+              document.body.removeChild(ta);
+              done();
+            }
+          });
+          row.appendChild(btn);
+        }
+        box.appendChild(row);
+      });
+    }).catch(function () {});
+  }
+  outbox();
+  setInterval(outbox, 2500);
 
   // the window closes after five minutes; the page says so rather than failing silently
   setInterval(function () {

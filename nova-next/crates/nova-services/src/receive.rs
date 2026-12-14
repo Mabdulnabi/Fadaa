@@ -62,6 +62,8 @@ const MAX_TEXT: usize = 256 * 1024;
 /// read back whenever the window is opened.
 const INBOX_FILE: &str = "link-inbox.json";
 const INBOX_MAX: usize = 100;
+/// the most this PC will have on the page for the phone at once
+const OUT_MAX: usize = 50;
 /// of a received text, what is kept to copy later. Past this it is a paste gone wrong, and the
 /// clipboard already took the whole of it when it landed.
 const KEEP_TEXT: usize = 32 * 1024;
@@ -170,6 +172,11 @@ struct Session {
     /// the QR of the address, as an SVG path the page can draw
     qr: Value,
     got: Vec<Value>,
+    /// What this PC is putting on the page for the phone to take. The QR only ever went one
+    /// way -- the phone pushed, the PC received -- and a person with a file on the laptop and a
+    /// phone in their hand had no way back. This is that way: the PC sets things down, the page
+    /// lists them, the phone takes what it wants. Nothing is pushed at the phone.
+    out: Vec<Value>,
 }
 
 pub struct Receive {
@@ -185,6 +192,62 @@ pub struct Receive {
 impl Receive {
     pub fn new(ctx: Ctx) -> Arc<Receive> {
         Arc::new(Receive { ctx, live: Mutex::new(None), serving: AtomicBool::new(false), epoch: AtomicU64::new(0), on_file: Mutex::new(None) })
+    }
+
+    /// Put a text on the page for the phone to take.
+    pub fn offer_text(&self, text: &str) -> bool {
+        if text.trim().is_empty() {
+            return false;
+        }
+        let item = json!({
+            "id": format!("o{}", digits(8)),
+            "kind": "text",
+            "name": text.chars().take(80).collect::<String>(),
+            "text": text.chars().take(KEEP_TEXT).collect::<String>(),
+        });
+        self.offer(item)
+    }
+
+    /// Put files on the page. The path is kept, not the bytes: the file is read when the phone
+    /// asks for it, so offering a folder of videos costs nothing until one is taken.
+    pub fn offer_files(&self, paths: &[String]) -> bool {
+        let mut any = false;
+        for p in paths {
+            let path = std::path::Path::new(p);
+            let Ok(meta) = std::fs::metadata(path) else { continue };
+            if !meta.is_file() {
+                continue;
+            }
+            any |= self.offer(json!({
+                "id": format!("o{}", digits(8)),
+                "kind": "file",
+                "name": path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+                "path": p,
+                "bytes": meta.len(),
+            }));
+        }
+        any
+    }
+
+    fn offer(&self, item: Value) -> bool {
+        let mut live = self.live.lock().unwrap();
+        let Some(s) = live.as_mut() else { return false };
+        s.out.retain(|o| o.get("id") != item.get("id"));
+        s.out.push(item);
+        s.out.truncate(OUT_MAX);
+        drop(live);
+        self.changed();
+        true
+    }
+
+    /// Take one back off the page. The phone cannot see it after this.
+    pub fn unoffer(&self, id: &str) {
+        let mut live = self.live.lock().unwrap();
+        if let Some(s) = live.as_mut() {
+            s.out.retain(|o| o.get("id").and_then(Value::as_str) != Some(id));
+        }
+        drop(live);
+        self.changed();
     }
 
     /// Everything that has arrived, newest first, across every session.
@@ -262,6 +325,7 @@ impl Receive {
                 "qr": s.qr,
                 "addrs": s.addrs,
                 "got": s.got,
+                "out": s.out,
                 "device": device_name(),
             }),
             // the address the panel shows before it is switched on: the default route's where
@@ -304,7 +368,7 @@ impl Receive {
         let addrs: Vec<Value> = open.iter().map(|(i, via, _)| json!({ "url": format!("{i}:{PORT}/u/{token}"), "ip": i.to_string(), "via": via })).collect();
         let epoch = self.epoch.fetch_add(1, Ordering::Relaxed) + 1;
         nova_core::log::info(&format!("[receive] open for five minutes on: {}", open.iter().map(|(i, v, _)| format!("{i} ({v})")).collect::<Vec<_>>().join(", ")));
-        *self.live.lock().unwrap() = Some(Session { token, ip, addrs, until: now_ms() + WINDOW_MS, into, qr, got: Vec::new() });
+        *self.live.lock().unwrap() = Some(Session { token, ip, addrs, until: now_ms() + WINDOW_MS, into, qr, got: Vec::new(), out: Vec::new() });
         self.serving.store(true, Ordering::Relaxed);
 
         for (_, _, listener) in open {
@@ -423,7 +487,8 @@ impl Receive {
         let tail = route.rsplit('/').next().unwrap_or("");
 
         match (method.as_str(), tail) {
-            ("GET", _) if !route.ends_with("/state") => {
+            // the page is what any GET that is not one of this session's own routes gets
+            ("GET", _) if !matches!(tail, "state" | "outbox" | "take") => {
                 let body = self.page();
                 let _ = sock.write_all(format!("HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\ncontent-length: {}\r\ncache-control: no-store\r\nconnection: close\r\n\r\n", body.len()).as_bytes());
                 let _ = sock.write_all(body.as_bytes());
@@ -433,6 +498,60 @@ impl Receive {
                 let body = json!({ "device": device_name(), "left": left }).to_string();
                 let _ = sock.write_all(format!("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len()).as_bytes());
                 let _ = sock.write_all(body.as_bytes());
+            }
+            // what this PC is offering, as the phone asks for it every couple of seconds
+            ("GET", "outbox") => {
+                let items: Vec<Value> = self
+                    .live
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .map(|s| {
+                        s.out
+                            .iter()
+                            .map(|o| json!({
+                                "id": o.get("id"),
+                                "kind": o.get("kind"),
+                                "name": o.get("name"),
+                                "text": o.get("text"),
+                                "bytes": o.get("bytes"),
+                            }))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let body = json!({ "items": items }).to_string();
+                let _ = sock.write_all(format!("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncache-control: no-store\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len()).as_bytes());
+                let _ = sock.write_all(body.as_bytes());
+            }
+            // one of them, by the id the list gave. A path never crosses the wire: the phone
+            // names a thing this PC chose to offer, and this PC decides which file that was.
+            ("GET", "take") => {
+                let want = path.split("id=").nth(1).unwrap_or("").split('&').next().unwrap_or("").to_string();
+                let found = self
+                    .live
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .and_then(|s| s.out.iter().find(|o| o.get("id").and_then(Value::as_str) == Some(want.as_str())).cloned());
+                let Some(item) = found.filter(|i| i.get("kind").and_then(Value::as_str) == Some("file")) else {
+                    let _ = sock.write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+                    return;
+                };
+                let p = item.get("path").and_then(Value::as_str).unwrap_or("");
+                let name = item.get("name").and_then(Value::as_str).unwrap_or("file");
+                let Ok(mut f) = std::fs::File::open(p) else {
+                    let _ = sock.write_all(b"HTTP/1.1 410 Gone\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+                    return;
+                };
+                let size = f.metadata().map(|m| m.len()).unwrap_or(0);
+                // the name goes in quotes with its quotes and backslashes escaped, and never a
+                // line break: a header the file's own name could break is a header it could forge
+                let safe: String = name.chars().filter(|c| !c.is_control()).map(|c| if c == '"' || c == '\\' { '_' } else { c }).collect();
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/octet-stream\r\ncontent-length: {size}\r\ncontent-disposition: attachment; filename=\"{safe}\"\r\nconnection: close\r\n\r\n"
+                );
+                let _ = sock.write_all(head.as_bytes());
+                let _ = std::io::copy(&mut f, &mut sock);
             }
             ("POST", "text") => {
                 if len > MAX_TEXT as u64 {

@@ -15,29 +15,32 @@ const AR = {
   title: 'الربط',
   sub: 'هاتفك وهذا الحاسوب على شبكة Wi-Fi نفسها: ما تنسخه وملفاتك، في الاتجاهين.',
   none: 'لم يُربط أي جهاز بعد.',
-  noneSub: 'شغّله لربط هاتفك: ما تنسخه وملفاتك يصلان في الاتجاهين.',
-  pair: 'اربط هاتفاً',
-  pairAnother: 'اربط جهازاً آخر',
+  noneSub: 'للهاتف استخدم رمز QR من «الاستقبال». وهذا الزر لحاسوب آخر يعمل عليه فضاء على الشبكة نفسها.',
+  pair: 'اربط حاسوباً آخر',
+  pairAnother: 'اربط حاسوباً آخر',
   devices: 'لا توجد أجهزة مقترنة بعد',
   add: 'إضافة جهاز',
-  addSub: 'على شبكتك فقط، مشفّر، دون حساب',
-  looking: 'جارٍ البحث عن أجهزتك…',
+  addSub: 'حاسوب آخر يعمل عليه فضاء، على الشبكة نفسها',
+  looking: 'جارٍ البحث عن حواسيبك…',
   waiting: 'بانتظار أن يرسل الجهاز حالته…',
-  confirm: 'اربط هاتفاً أو جهازاً لوحياً',
+  confirm: 'الرقمان متطابقان، اربط',
   unlink: 'فك الربط',
   send: 'أرسل ما نسخته',
   clip: 'الحافظة في الاتجاهين',
   clipSub: 'ما تنسخه هنا يصل إلى أجهزتك، والعكس',
-  inbox: 'اللي وصل',
-  inboxEmpty: 'لسه ماوصلش حاجة',
+  inbox: 'الوارد',
+  inboxEmpty: 'لم يصل شيء بعد',
+  notFound: 'لم يُعثر على فضاء آخر على هذه الشبكة',
+  notFoundSub: 'الهاتف يتصل برمز QR؛ وهذا الزر لحاسوب آخر',
+  forget: 'إزالة',
   open: 'فتح',
-  showIn: 'افتح مكانه',
+  showIn: 'المجلد',
   copy: 'نسخ',
-  toNote: 'للملاحظات',
-  gone: 'الملف مش موجود مكانه',
-  clearList: 'امسح القائمة',
-  copied: 'اتنسخ',
-  noted: 'اتحفظ في الملاحظات',
+  toNote: 'ملاحظة',
+  gone: 'لم يعد في مكانه',
+  clearList: 'مسح القائمة',
+  copied: 'نُسخ',
+  noted: 'حُفظ',
   files: 'أرسل ملفات',
   filesSub: 'ملفات أجهزتك',
   drop: 'أفلتها هنا',
@@ -53,12 +56,12 @@ const EN = {
   title: 'Fadaa Link',
   sub: 'Your phones and tablets and this PC, on the same Wi-Fi',
   none: 'No device linked yet.',
-  noneSub: 'Turn it on to link your phone: what you copy and your files go both ways.',
-  pair: 'Link a phone',
-  pairAnother: 'Link another device',
+  noneSub: 'For a phone, use the QR code under Receive. This button is for another PC running Fadaa, on the same network.',
+  pair: 'Link another PC',
+  pairAnother: 'Link another PC',
   devices: 'No paired devices yet',
   add: 'Add a device',
-  addSub: 'Only on your Wi-Fi, encrypted, no account',
+  addSub: 'Another PC running Fadaa, on the same network',
   looking: 'Looking for your devices…',
   waiting: 'Waiting for the device to say how it is…',
   confirm: 'Link a phone or a tablet',
@@ -68,11 +71,14 @@ const EN = {
   clipSub: 'What you copy here goes to your devices, and back',
   inbox: 'What arrived',
   inboxEmpty: 'Nothing has arrived yet',
+  notFound: 'No other Fadaa on this network',
+  notFoundSub: 'A phone connects with the QR code; this is for another PC',
+  forget: 'Remove',
   open: 'Open',
-  showIn: 'Show in folder',
+  showIn: 'Folder',
   copy: 'Copy',
-  toNote: 'To Mini Note',
-  gone: 'The file is not there any more',
+  toNote: 'Note',
+  gone: 'Not there any more',
   clearList: 'Clear the list',
   copied: 'Copied',
   noted: 'Saved to Mini Note',
@@ -131,7 +137,21 @@ function says(d) {
 
 const bytes = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
+let searchFrom = 0;
+
+/* Long enough that a PC that is there has answered, short enough that a person has not yet
+   decided the window is dead. */
+function searchedLongEnough() {
+  if (!searchFrom) {
+    searchFrom = Date.now();
+    setTimeout(draw, 6200);
+    return false;
+  }
+  return Date.now() - searchFrom > 6000;
+}
+
 function draw() {
+  if (!state.pairing) searchFrom = 0;
   const paired = state.paired || [];
   const pending = state.pending;
   const live = !!state.live;
@@ -148,8 +168,12 @@ function draw() {
     $('#confirm').hidden = pending.mine;
   } else {
     $('#code').textContent = '';
-    $('#t-looking').textContent = T.looking;
-    $('#t-waiting').textContent = state.note || T.waiting;
+    /* Searching forever reads as broken, and the complaint is fair: this button looks for other
+       PCs running فضاء, and a phone will never be one of them. So after a few seconds of finding
+       nothing it says that, instead of spinning. */
+    const empty = state.pairing && searchedLongEnough();
+    $('#t-looking').textContent = empty ? T.notFound : T.looking;
+    $('#t-waiting').textContent = state.note || (empty ? T.notFoundSub : T.waiting);
     $('#confirm').hidden = true;
   }
 
@@ -258,26 +282,82 @@ function wire() {
  * the app refuses any path it did not write itself, so what the page can open is not the page's
  * decision. A text can be copied again -- the clipboard took it when it landed, but a clipboard
  * is one deep -- or kept as a note, which is the one of the two that survives the next copy.
+ *
+ * A grid of tiles rather than a list of rows: what arrived is a set of things to pick from, and
+ * a thing you pick from is easier to find by its shape than by reading a column of names. The
+ * verbs sit together under each tile as glyphs, so the tile is the thing and the strip under it
+ * is everything you can do to it.
  */
-let inbox = [];
+const P = {
+  file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6',
+  image: 'M4 4h16v16H4zM9 10a1.6 1.6 0 1 1-3.2 0A1.6 1.6 0 0 1 9 10zM20 15l-5.5-5L4 20',
+  music: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  video: 'M4 5h11v14H4zM15 10l5-3v10l-5-3',
+  zip: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M10 6h2M10 10h2M10 14h2',
+  pdf: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 15h8',
+  text: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 8h10M7 12h10M7 16h6',
+  gone: 'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01',
+  open: 'M15 3h6v6M10 14 21 3M21 14v7H3V3h7',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  copy: 'M9 9h11v12H9zM5 15H4V3h12v1',
+  note: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+  x: 'M18 6 6 18M6 6l12 12',
+  tick: 'M20 6 9 17l-5-5',
+};
 
-function said(button, word) {
-  const was = button.textContent;
-  button.textContent = word;
-  button.disabled = true;
-  setTimeout(() => {
-    button.textContent = was;
-    button.disabled = false;
-  }, 1200);
+const KIND = [
+  [/\.(png|jpe?g|gif|webp|bmp|heic|svg)$/i, 'image'],
+  [/\.(mp3|wav|m4a|flac|ogg|opus)$/i, 'music'],
+  [/\.(mp4|mov|mkv|avi|webm)$/i, 'video'],
+  [/\.(zip|rar|7z|tar|gz)$/i, 'zip'],
+  [/\.pdf$/i, 'pdf'],
+];
+
+function glyph(name, cls = 'g') {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', cls);
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', P[name] || P.file);
+  svg.append(path);
+  return svg;
 }
 
-function act(label, onClick, cls = 'btn') {
+let inbox = [];
+
+/* One verb. The glyph is the whole button, so the word lives in the tooltip and in the label a
+   screen reader reads -- and in `said`, which swaps the glyph for a tick just long enough to be
+   believed, because a copy that looks like nothing happened gets pressed twice. */
+function verb(name, label, onClick, danger) {
   const b = document.createElement('button');
-  b.className = cls;
+  b.className = `act${danger ? ' danger' : ''}`;
   b.type = 'button';
-  b.textContent = label;
-  b.addEventListener('click', () => onClick(b));
+  b.title = label;
+  b.setAttribute('aria-label', label);
+  b.append(glyph(name));
+  b.addEventListener('click', async () => {
+    const done = await onClick();
+    if (done === false) return;
+    b.replaceChildren(glyph('tick'));
+    b.disabled = true;
+    setTimeout(() => {
+      b.replaceChildren(glyph(name));
+      b.disabled = false;
+    }, 1100);
+  });
   return b;
+}
+
+function kindOf(it) {
+  if (it.kind !== 'file') return 'text';
+  if (it.here === false) return 'gone';
+  const m = KIND.find(([re]) => re.test(it.name || ''));
+  return m ? m[1] : 'file';
+}
+
+function when(at) {
+  return new Date(at || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
 function drawInbox() {
@@ -285,57 +365,45 @@ function drawInbox() {
   const box = $('#inbox');
   box.textContent = '';
   $('#inbox-clear').hidden = inbox.length === 0;
-
-  if (!inbox.length) {
-    const row = document.createElement('div');
-    row.className = 'row';
-    const txt = document.createElement('div');
-    txt.className = 'txt';
-    const small = document.createElement('small');
-    small.textContent = T.inboxEmpty;
-    txt.append(small);
-    row.append(txt);
-    box.append(row);
-    return;
-  }
+  $('#inbox-empty').hidden = inbox.length > 0;
+  $('#inbox-empty').textContent = T.inboxEmpty;
 
   for (const it of inbox) {
-    const row = document.createElement('div');
-    row.className = 'row';
+    const kind = kindOf(it);
+    const tile = document.createElement('div');
+    tile.className = `tile${kind === 'gone' ? ' off' : ''}`;
 
-    const txt = document.createElement('div');
-    txt.className = 'txt';
+    const ico = document.createElement('div');
+    ico.className = 'tile-ico';
+    ico.append(glyph(kind));
+    tile.append(ico);
+
     const b = document.createElement('b');
     b.textContent = (it.name || '').split('\n')[0] || '…';
     b.dir = 'auto';
+    b.title = it.name || '';
     const small = document.createElement('small');
-    small.textContent = it.kind === 'file' ? (it.here === false ? T.gone : bytes(it.bytes || 0)) : when(it.at);
-    txt.append(b, small);
-    row.append(txt);
+    // "2.3 MB · 6:16 PM" is Latin and digits all the way through: in an Arabic paragraph the
+    // bidi algorithm reorders it into nonsense unless the line is called what it is
+    small.dir = kind === 'gone' ? 'auto' : 'ltr';
+    small.textContent = kind === 'gone' ? T.gone : it.kind === 'file' ? `${bytes(it.bytes || 0)} · ${when(it.at)}` : when(it.at);
+    tile.append(b, small);
 
+    const acts = document.createElement('div');
+    acts.className = 'acts';
     if (it.kind === 'file') {
-      if (it.here !== false) {
-        row.append(act(T.open, () => api.openFile?.(it.path)));
-        row.append(act(T.showIn, () => api.revealFile?.(it.path)));
+      if (kind !== 'gone') {
+        acts.append(verb('open', T.open, () => (api.openFile?.(it.path), false)));
+        acts.append(verb('folder', T.showIn, () => (api.revealFile?.(it.path), false)));
       }
     } else {
-      row.append(act(T.copy, (btn) => {
-        api.copy?.(it.text || it.name || '');
-        said(btn, T.copied);
-      }));
-      row.append(act(T.toNote, async (btn) => {
-        await api.toNote?.(it.text || it.name || '');
-        said(btn, T.noted);
-      }));
+      acts.append(verb('copy', T.copy, () => api.copy?.(it.text || it.name || '')));
+      acts.append(verb('note', T.toNote, () => api.toNote?.(it.text || it.name || '')));
     }
-    row.append(act('\u00d7', () => api.forget?.(it.id), 'btn danger'));
-    box.append(row);
+    acts.append(verb('x', T.forget, () => (api.forget?.(it.id).then(loadInbox), false), true));
+    tile.append(acts);
+    box.append(tile);
   }
-}
-
-function when(at) {
-  const d = new Date(at || Date.now());
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
 async function loadInbox() {

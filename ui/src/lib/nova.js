@@ -199,6 +199,18 @@ export const bridge = {
     state: () => call('receiveState', {}),
     start: (into) => call('receiveStart', false, into),
     stop: () => call('receiveStop', null),
+    /* What arrived, kept past the five minutes the port was open for, and what can be done with
+       it. A path is only ever named back to the app, which refuses any it did not write. */
+    inbox: () => call('receiveInbox', {}),
+    open: (p) => call('receiveOpen', null, p),
+    reveal: (p) => call('receiveReveal', null, p),
+    forget: (id) => call('receiveForget', null, id),
+    clear: () => call('receiveClear', null),
+    toNote: (t) => call('receiveToNote', false, t),
+    /* ...and the way back: what this PC puts on the page for the phone to take. */
+    offerClip: () => call('receiveOfferClip', false),
+    offerFiles: () => call('receiveOfferFiles', false),
+    unoffer: (id) => call('receiveUnoffer', null, id),
   },
   onReceive: (fn) => on('onReceive', fn, true),
   copyText: (t) => api?.copyText?.(t),

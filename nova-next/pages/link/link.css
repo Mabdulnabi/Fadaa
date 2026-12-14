@@ -117,3 +117,36 @@ button { font: inherit; border: 0; cursor: pointer; border-radius: 10px; white-s
 .drop.over { border-color: var(--on); background: rgba(10, 132, 255, .09); color: var(--text); }
 
 .foot { margin: 18px 4px 0; font-size: 11.5px; color: var(--text-3); text-align: center; }
+
+/* ---- the inbox: a set of things to pick from ---- */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 10px; }
+.tile {
+  background: var(--row); border-radius: 16px; padding: 14px 14px 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  min-width: 0;
+}
+.tile.off { opacity: .55; }
+.tile-ico {
+  width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+  background: var(--chip); color: var(--text-2); margin-bottom: 2px;
+}
+.tile-ico svg { width: 22px; height: 22px; }
+.tile svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tile > b {
+  font-size: 13px; font-weight: 600; line-height: 1.35; width: 100%;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  word-break: break-word;
+}
+.tile > small { font-size: 11.5px; color: var(--text-3); }
+/* the verbs, together, under the thing they act on */
+.acts { display: flex; gap: 4px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); width: 100%; justify-content: center; }
+.act {
+  width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
+  background: none; color: var(--text-3);
+}
+.act svg { width: 15px; height: 15px; }
+.act:hover { background: var(--row-hi); color: var(--text); }
+.act.danger:hover { background: #c42b1c; color: #fff; }
+.act:disabled { color: var(--good); background: none; }
+.empty { margin: 4px 0 0; padding: 18px 0; text-align: center; font-size: 12.5px; color: var(--text-3); }
+#inbox-clear { margin-top: 10px; }

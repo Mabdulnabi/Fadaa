@@ -135,6 +135,25 @@ pub fn channel(a: &Rc<RefCell<App>>, channel: &str, args: &[Value]) -> Option<Va
         /* What has arrived, across every session -- the port closes on a clock, the things that
          * came through it do not. The list is the window's; the files stay in Downloads. */
         "receive-inbox" => a.borrow().receive.inbox(),
+        /* The other direction. The QR only ever went one way -- the phone pushed and this PC
+         * received -- so a file on the laptop and a phone in the hand had no way across. Now
+         * this PC sets things down on the same page and the phone takes what it wants; nothing
+         * is pushed at it, and the five minutes still end the whole thing. */
+        "receive-offer-clip" => {
+            json!(a.borrow().receive.offer_text(&nova_sys::clip::read_text()))
+        }
+        "receive-offer-files" => {
+            let hwnd = a.borrow().link_win.as_ref().map(|p| p.hwnd);
+            match crate::files::pick_many(hwnd, "Send files to your phone") {
+                Some(paths) => json!(a.borrow().receive.offer_files(&paths)),
+                None => json!(false),
+            }
+        }
+        "receive-offer-text" => json!(a.borrow().receive.offer_text(arg0.as_str().unwrap_or(""))),
+        "receive-unoffer" => {
+            a.borrow().receive.unoffer(arg0.as_str().unwrap_or(""));
+            Value::Null
+        }
         "receive-open" | "receive-reveal" => {
             let p = arg0.as_str().unwrap_or("").to_string();
             // only a file فضاء Link put there: the page names a path, the app decides

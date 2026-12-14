@@ -18,7 +18,7 @@
  * ends up, which is the one thing the two tabs disagree about.
  */
 import { useEffect, useState } from 'react';
-import { ChevronLeft, Copy, Check, QrCode } from 'lucide-react';
+import { ChevronLeft, Copy, Check, QrCode, Clipboard, Upload } from 'lucide-react';
 
 import bridge from '../lib/nova';
 
@@ -190,8 +190,31 @@ export default function ReceiveFromPhone({ into, onBack }) {
           </button>
         </div>
 
+        {/* The way back. The QR only ever went one way -- the phone pushed, this PC received --
+            so a file on the laptop and a phone in the hand had nothing between them. These put
+            things down on the same page the phone already has open; the phone takes what it
+            wants, and nothing is pushed at it. */}
+        <div className="flex shrink-0 gap-1">
+          <button
+            type="button"
+            onClick={() => bridge.receive.offerClip()}
+            className="flex h-[22px] flex-1 items-center justify-center gap-1 rounded-ctl bg-s1 text-[10px] font-semibold text-ink-2 transition-colors hover:bg-s1-hi hover:text-white"
+          >
+            <Clipboard size={10} strokeWidth={2.4} /> Put my clipboard on the page
+          </button>
+          <button
+            type="button"
+            onClick={() => bridge.receive.offerFiles()}
+            className="flex h-[22px] flex-1 items-center justify-center gap-1 rounded-ctl bg-s1 text-[10px] font-semibold text-ink-2 transition-colors hover:bg-s1-hi hover:text-white"
+          >
+            <Upload size={10} strokeWidth={2.4} /> Put files on the page
+          </button>
+        </div>
+
         <p className="shrink-0 truncate px-0.5 text-[9.5px] text-ink-3">
-          {s.got?.length
+          {s.out?.length
+            ? `${s.out.length} waiting on the phone to take`
+            : s.got?.length
             ? `${s.got.length} arrived · ${s.got[0].name}`
             : addrs.length > 1
               ? `${addrs.length} addresses on this PC — tap to switch if one doesn't open.`
