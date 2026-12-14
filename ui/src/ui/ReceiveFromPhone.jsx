@@ -55,6 +55,8 @@ const mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math
 export default function ReceiveFromPhone({ into, onBack }) {
   const [s, setS] = useState({});
   const [copied, setCopied] = useState(false);
+  // which of the open addresses the field is showing
+  const [pick, setPick] = useState(0);
 
   useEffect(() => {
     const read = () => Promise.resolve(bridge.receive.state()).then((v) => setS(v || {}));
@@ -85,8 +87,16 @@ export default function ReceiveFromPhone({ into, onBack }) {
     onBack?.();
   };
 
+  /* The port is open on every private address this PC holds, not just the one in the QR: a PC
+     with a VPN, a tether or Docker has addresses the phone cannot reach sitting right next to the
+     one it can. Rather than print a column of them into a panel that has no room for one, the
+     address field is a dial -- tap it for the next one. The QR keeps naming the likeliest. */
+  const addrs = s.addrs?.length ? s.addrs : s.url ? [{ url: s.url }] : [];
+  const shown = addrs.length ? addrs[pick % addrs.length] : null;
+  const next = () => addrs.length > 1 && setPick((p) => (p + 1) % addrs.length);
+
   const copy = () => {
-    bridge.copyText(s.url || '');
+    bridge.copyText(shown?.url || '');
     setCopied(true);
     setTimeout(() => setCopied(false), 1400);
   };
@@ -153,7 +163,17 @@ export default function ReceiveFromPhone({ into, onBack }) {
 
         {/* ...or type it in by hand */}
         <div className="flex shrink-0 items-center gap-1 rounded-ctl bg-s1 py-0.5 pe-0.5 ps-2.5">
-          <code className="min-w-0 flex-1 truncate font-mono text-[10.5px] tracking-[0.01em] text-ink-2">{s.url || '…'}</code>
+          <button
+            type="button"
+            onClick={next}
+            title={addrs.length > 1 ? 'Another address on this PC' : undefined}
+            className={`flex min-w-0 flex-1 items-baseline gap-1.5 truncate text-start ${addrs.length > 1 ? 'cursor-pointer' : 'cursor-default'}`}
+          >
+            <code className="min-w-0 truncate font-mono text-[10.5px] tracking-[0.01em] text-ink-2">{shown?.url || '…'}</code>
+            {shown?.via && addrs.length > 1 ? (
+              <span className="shrink-0 whitespace-nowrap text-[9px] text-ink-3">{shown.via}</span>
+            ) : null}
+          </button>
           <button
             type="button"
             onClick={copy}
@@ -173,7 +193,9 @@ export default function ReceiveFromPhone({ into, onBack }) {
         <p className="shrink-0 truncate px-0.5 text-[9.5px] text-ink-3">
           {s.got?.length
             ? `${s.got.length} arrived · ${s.got[0].name}`
-            : 'Can send multiple times while active.'}
+            : addrs.length > 1
+              ? `${addrs.length} addresses on this PC — tap to switch if one doesn't open.`
+              : 'Can send multiple times while active.'}
         </p>
       </div>
     </div>
