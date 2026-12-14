@@ -46,38 +46,42 @@ const fmt = (s) => {
  * logo it is, so nothing is drawn by hand here and no asset of anybody's lives in this repo.
  * It comes back through the app, from a host on a list the page cannot widen, and is kept on
  * disk after the first time. */
-const SITE = {
-  YouTube: ['#FF0000', 'https://www.youtube.com/favicon.ico'],
-  SoundCloud: ['#FF5500', 'https://soundcloud.com/favicon.ico'],
-  Spotify: ['#1DB954', 'https://open.spotify.com/favicon.ico'],
-  Anghami: ['#7F32E8', 'https://play.anghami.com/favicon.ico'],
-  Deezer: ['#A238FF', 'https://www.deezer.com/favicon.ico'],
-  'Apple Music': ['#FA243C', 'https://music.apple.com/favicon.ico'],
-  TIDAL: ['#FFFFFF', 'https://listen.tidal.com/favicon.ico'],
-  Bandcamp: ['#629AA9', 'https://bandcamp.com/favicon.ico'],
-  Mixcloud: ['#5000FF', 'https://www.mixcloud.com/favicon.ico'],
-  Audiomack: ['#FFA200', 'https://audiomack.com/favicon.ico'],
-  Twitch: ['#9146FF', 'https://www.twitch.tv/favicon.ico'],
-  Vimeo: ['#1AB7EA', 'https://vimeo.com/favicon.ico'],
-  Netflix: ['#E50914', 'https://www.netflix.com/favicon.ico'],
-  Shahid: ['#00A8E1', 'https://shahid.mbc.net/favicon.ico'],
+/* A tint for the tile. Only the handful of sites whose colour everyone knows is worth naming;
+ * every other site still gets its real logo, on the island's own amber. */
+const SITE_TINT = {
+  YouTube: '#FF0000',
+  'YouTube Music': '#FF0000',
+  SoundCloud: '#FF5500',
+  Spotify: '#1DB954',
+  Anghami: '#7F32E8',
+  Deezer: '#A238FF',
+  'Apple Music': '#FA243C',
+  TIDAL: '#FFFFFF',
+  Bandcamp: '#629AA9',
+  Mixcloud: '#5000FF',
+  Audiomack: '#FFA200',
+  Twitch: '#9146FF',
+  Vimeo: '#1AB7EA',
+  Netflix: '#E50914',
+  Shahid: '#00A8E1',
 };
 const siteIcons = new Map();
 
-function useSiteIcon(site) {
-  const [icon, setIcon] = useState(() => siteIcons.get(site) || '');
+/* The site's own mark, fetched from the site itself by host -- so a site nobody wrote a list
+ * entry for still shows its real logo. Held per host for the session; the app keeps it on disk
+ * beyond that, so this costs one request the first time a site is ever played. */
+function useSiteIcon(host) {
+  const [icon, setIcon] = useState(() => siteIcons.get(host) || '');
   useEffect(() => {
-    const url = (SITE[site] || [])[1];
-    if (!url) { setIcon(''); return; }
-    if (siteIcons.has(site)) { setIcon(siteIcons.get(site)); return; }
+    if (!host) { setIcon(''); return; }
+    if (siteIcons.has(host)) { setIcon(siteIcons.get(host)); return; }
     let live = true;
-    Promise.resolve(bridge.imageData?.(url)).then((d) => {
-      if (!d) return;
-      siteIcons.set(site, d);
-      if (live) setIcon(d);
+    Promise.resolve(bridge.faviconData?.(host)).then((d) => {
+      siteIcons.set(host, d || '');
+      if (live) setIcon(d || '');
     });
     return () => { live = false; };
-  }, [site]);
+  }, [host]);
   return icon;
 }
 
@@ -282,7 +286,9 @@ export default function NowPlaying() {
 /* ---- the source app, and what came before ---- */
 
 function Source({ m, recent }) {
-  const siteIcon = useSiteIcon(m.site);
+  // the feed sends {name, host} for a browser, {} for anything else
+  const site = (m.site && m.site.name) || '';
+  const siteIcon = useSiteIcon((m.site && m.site.host) || '');
   return (
     <>
       <div className="flex shrink-0 items-center justify-between px-1 pb-2">
@@ -297,15 +303,15 @@ function Source({ m, recent }) {
               padding, and the mark left its own shape rather than cropped to the square. */}
           <div
             className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg p-1 shadow-sm"
-            style={{ backgroundColor: `${(SITE[m.site] || [])[0] || '#fbbf24'}22` }}
+            style={{ backgroundColor: `${SITE_TINT[site] || '#fbbf24'}22` }}
           >
             {siteIcon
-              ? <img src={siteIcon} alt={m.site} className="h-full w-full object-contain" />
+              ? <img src={siteIcon} alt={site} className="h-full w-full object-contain" />
               : <Radio size={18} className="text-white/80" />}
           </div>
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 truncate text-[12px] font-semibold text-white">
-              {m.site || appName(m.app)}
+              {site || appName(m.app)}
               <i className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
             </p>
             <p className="truncate text-[10.5px] text-white/45">{m.playing ? 'Playing Audio' : 'Paused'}</p>

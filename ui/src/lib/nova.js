@@ -101,6 +101,8 @@ export const bridge = {
   mediaOpen: (exe) => window.nova?.mediaOpen?.(exe),
   // a picture from one of the hosts the app allows, as a data: URL, kept on disk after the first ask
   imageData: (url) => Promise.resolve(window.nova?.store?.image?.(url)).then((r) => (r && r.data) || ''),
+  // a site's own mark, by host; the app decides the address, the page only names the site
+  faviconData: (host) => Promise.resolve(window.nova?.store?.favicon?.(host)).then((r) => (r && r.data) || ''),
   setBrightness: (v) => window.islandSetBrightness?.(v),
   onLevels: (fn) => onWindow('island:levels', fn),
 

@@ -150,68 +150,208 @@ fn find(proc: &str, title: &str) -> String {
     json("", "not-found")
 }
 
-/// Sites worth naming when a browser is what is playing. "MSEdge" is true and useless: nobody
-/// puts on a browser, they put on YouTube.
-const SITES: &[(&str, &str)] = &[
-    ("youtube", "YouTube"),
-    ("soundcloud", "SoundCloud"),
-    ("spotify", "Spotify"),
-    ("anghami", "Anghami"),
-    ("deezer", "Deezer"),
-    ("apple music", "Apple Music"),
-    ("tidal", "TIDAL"),
-    ("bandcamp", "Bandcamp"),
-    ("mixcloud", "Mixcloud"),
-    ("audiomack", "Audiomack"),
-    ("twitch", "Twitch"),
-    ("vimeo", "Vimeo"),
-    ("netflix", "Netflix"),
-    ("shahid", "Shahid"),
+/// Display names for sites whose own spelling a machine would not arrive at: "Soundcloud" and
+/// "Youtube" are wrong, and open.spotify.com is just "Spotify". Everything not on this list is
+/// still named -- from its own domain -- so a site nobody thought of still comes out right.
+const SITE_NAMES: &[(&str, &str)] = &[
+    ("youtube.com", "YouTube"),
+    ("music.youtube.com", "YouTube Music"),
+    ("soundcloud.com", "SoundCloud"),
+    ("spotify.com", "Spotify"),
+    ("anghami.com", "Anghami"),
+    ("deezer.com", "Deezer"),
+    ("music.apple.com", "Apple Music"),
+    ("tidal.com", "TIDAL"),
+    ("bandcamp.com", "Bandcamp"),
+    ("mixcloud.com", "Mixcloud"),
+    ("audiomack.com", "Audiomack"),
+    ("twitch.tv", "Twitch"),
+    ("vimeo.com", "Vimeo"),
+    ("netflix.com", "Netflix"),
+    ("shahid.mbc.net", "Shahid"),
+    ("primevideo.com", "Prime Video"),
+    ("dailymotion.com", "Dailymotion"),
 ];
 
-/// The site the playing tab is on, "" when it cannot be told.
-///
-/// The window title is no good here: a browser puts only the active tab in it, and the tab
-/// making the sound is usually one of twenty others. So the tabs themselves are read. Every
-/// tab carries its page's title ("... - YouTube"), which is the same thing the person sees on
-/// the tab, and the one holding the track being played is the one whose title is the track.
-///
-/// Read only. yt_url below will select a tab to get at its address; nothing here does -- a
-/// label is not worth moving somebody off the page they are looking at.
-fn site_find(proc: &str, title: &str) -> String {
-    let want = norm(title);
-    if want.is_empty() {
+fn jstr(x: &str) -> String {
+    x.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+/// The host out of whatever the address bar is showing: it may be a full URL, may be just
+/// "open.spotify.com/track/..", and may be something the person is halfway through typing.
+fn host_of(bar: &str) -> String {
+    let t = bar.trim();
+    if t.is_empty() || t.contains(char::is_whitespace) {
         return String::new();
     }
+    let t = t.split_once("://").map(|(_, r)| r).unwrap_or(t);
+    // no credentials, no port, no path, and it has to look like a name
+    let t = t.split('/').next().unwrap_or("");
+    if t.contains('@') {
+        return String::new();
+    }
+    let t = t.split(':').next().unwrap_or("").trim_end_matches('.').to_lowercase();
+    let ok = t.contains('.')
+        && t.len() <= 253
+        && t.split('.').all(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
+    if ok { t } else { String::new() }
+}
+
+/// What to call a site, given its host. The list above where it has an entry -- longest match,
+/// so music.youtube.com beats youtube.com -- and otherwise the domain's own name with a capital
+/// on it: "anghami.com" -> "Anghami". Any site at all gets a name this way.
+fn name_of(host: &str) -> String {
+    let mut best = "";
+    let mut best_len = 0;
+    for (suffix, name) in SITE_NAMES {
+        let hit = host == *suffix || host.ends_with(&format!(".{suffix}"));
+        if hit && suffix.len() > best_len {
+            best = name;
+            best_len = suffix.len();
+        }
+    }
+    if !best.is_empty() {
+        return best.to_string();
+    }
+    let bare = host.strip_prefix("www.").unwrap_or(host);
+    let labels: Vec<&str> = bare.split('.').collect();
+    // the name before the suffix: "listen.tidal.com" -> "tidal", "bbc.co.uk" -> "bbc"
+    let i = if labels.len() >= 3 && labels[labels.len() - 2].len() <= 3 { labels.len() - 3 } else { labels.len().saturating_sub(2) };
+    let word = labels.get(i).copied().unwrap_or(bare);
+    let mut c = word.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+        None => String::new(),
+    }
+}
+
+/// A host to try for a site we only know by name. The list above, read backwards, and failing
+/// that the name itself as a .com -- a guess, but a cheap one: the favicon either comes back or
+/// it does not, and nothing else depends on it.
+fn host_for(name: &str) -> String {
+    for (suffix, known) in SITE_NAMES {
+        if known.eq_ignore_ascii_case(name) {
+            return (*suffix).to_string();
+        }
+    }
+    let bare: String = name.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_lowercase();
+    if bare.is_empty() { String::new() } else { format!("{bare}.com") }
+}
+
+/// The page's own title, with the browser's notes taken off the end.
+///
+/// Edge and Chrome append their own remarks to a tab's accessible name, separated the same way
+/// the page's title might be: "- Audio playing", "- Pinned", "- Sleeping", "- Memory usage -
+/// 509 MB". They are the browser talking, not the page, and they have to come off before the
+/// end of the name can be read as the site's.
+fn tab_title(raw: &str) -> String {
+    let parts: Vec<&str> = raw.split(" - ").collect();
+    let mut end = parts.len();
+    while end > 1 {
+        let p = parts[end - 1].trim().to_lowercase();
+        let note = p == "audio playing"
+            || p == "audio muted"
+            || p == "pinned"
+            || p == "sleeping"
+            || p == "memory usage"
+            || p == "high memory usage"
+            || p.ends_with(" mb")
+            || p.ends_with(" gb")
+            || p.ends_with(" kb");
+        if !note {
+            break;
+        }
+        end -= 1;
+    }
+    parts[..end].join(" - ").trim().to_string()
+}
+
+/// The site a page names at the end of its own title: "<video> - YouTube", "<track> | Spotify".
+///
+/// Taken only when it reads like a name rather than more of the title -- a couple of words, no
+/// longer than a brand is. A page that does not name itself (Spotify's web player titles its
+/// tab "song - artist") gives nothing here, and the address bar is the only way to know.
+fn site_in_title(title: &str) -> String {
+    let tail = title
+        .rsplit_once(" | ")
+        .or_else(|| title.rsplit_once(" - "))
+        .or_else(|| title.rsplit_once(" \u{2013} "))
+        .map(|(_, t)| t.trim())
+        .unwrap_or("");
+    let words = tail.split_whitespace().count();
+    let fits = !tail.is_empty()
+        && tail.chars().count() <= 24
+        && words >= 1
+        && words <= 2
+        && tail.chars().any(|c| c.is_alphabetic());
+    if fits { tail.to_string() } else { String::new() }
+}
+
+/// Edge and Chrome hang their own notes on the end of a tab's accessible name: "- Audio
+/// playing", "- Pinned", "- Sleeping", "- Memory usage - 509 MB". Useful for finding the tab
+/// that is making the sound; not part of the page's title.
+fn plays_audio(tab_name: &str) -> bool {
+    let n = tab_name.to_lowercase();
+    n.contains("audio playing") || n.contains("audio muted")
+}
+
+/// {"name","host"} for the site the browser is playing from, {} when it cannot be told.
+///
+/// The browser is asked which of its tabs is making the sound -- it marks that one, and that is
+/// a straight answer where matching titles is guesswork. Then, if that tab is the one in front,
+/// its address is read off the address bar, and the host is the site. Spotify's web player
+/// titles its tab "song - artist" and never names itself, so the title could not have told us;
+/// the address always can.
+///
+/// Read only. yt_url below will select a tab to get at its address; nothing here does -- a label
+/// is not worth moving somebody off the page they are looking at. So a tab playing in the
+/// background has no address to read, and this says nothing rather than guessing.
+fn site_find(proc: &str, title: &str) -> String {
     let pids = pids_of(proc);
     if pids.is_empty() {
-        return String::new();
+        return "{}".into();
     }
-    let Ok(a) = (unsafe { CoCreateInstance::<_, IUIAutomation>(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }) else { return String::new() };
+    let Ok(a) = (unsafe { CoCreateInstance::<_, IUIAutomation>(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }) else { return "{}".into() };
     let u = Uia { a };
-    let Ok(root) = (unsafe { u.a.GetRootElement() }) else { return String::new() };
-    let Ok(cls) = (unsafe { u.a.CreatePropertyCondition(UIA_ClassNamePropertyId, &VARIANT::from(BSTR::from("Chrome_WidgetWin_1"))) }) else { return String::new() };
-    let Some(tab_cond) = u.cond_type(UIA_TabItemControlTypeId) else { return String::new() };
+    let Ok(root) = (unsafe { u.a.GetRootElement() }) else { return "{}".into() };
+    let Ok(cls) = (unsafe { u.a.CreatePropertyCondition(UIA_ClassNamePropertyId, &VARIANT::from(BSTR::from("Chrome_WidgetWin_1"))) }) else { return "{}".into() };
+    let Some(tab_cond) = u.cond_type(UIA_TabItemControlTypeId) else { return "{}".into() };
     let windows: Vec<IUIAutomationElement> = u
         .all(&root, TreeScope_Children, &cls)
         .into_iter()
         .filter(|w| unsafe { w.CurrentProcessId() }.is_ok_and(|p| pids.contains(&(p as u32))))
         .collect();
+
+    let want = norm(title);
     for w in &windows {
         for tab in u.all(w, TreeScope_Descendants, &tab_cond) {
             let n = name(&tab);
-            if n.is_empty() || !norm(&n).contains(&want) {
+            if n.is_empty() {
                 continue;
             }
-            let low = n.to_lowercase();
-            for (needle, label) in SITES {
-                if low.contains(needle) {
-                    return (*label).to_string();
+            // the tab the browser says is sounding, or failing that one titled like the track
+            let mine = plays_audio(&n) || (!want.is_empty() && norm(&n).contains(&want));
+            if !mine {
+                continue;
+            }
+            /* The address bar is the straight answer, and it is there whenever the tab
+             * making the sound is also the one in front. */
+            if selected(&tab) {
+                let host = host_of(&u.url_of(w));
+                if !host.is_empty() {
+                    return format!("{{\"name\":\"{}\",\"host\":\"{}\"}}", jstr(&name_of(&host)), jstr(&host));
                 }
+            }
+            /* Playing in a tab behind this one, so there is no address to read. Most pages put
+             * their site at the end of their title, which is the next best thing and is right
+             * far more often than it is wrong. */
+            let named = site_in_title(&tab_title(&n));
+            if !named.is_empty() {
+                return format!("{{\"name\":\"{}\",\"host\":\"{}\"}}", jstr(&named), jstr(&host_for(&named)));
             }
         }
     }
-    String::new()
+    "{}".into()
 }
 
 /// UI Automation wants an apartment of its own, the same way yt_url takes one.
@@ -224,7 +364,7 @@ pub fn site(proc: &str, title: &str) -> String {
         site_find(&proc, &title)
     })
     .join()
-    .unwrap_or_default()
+    .unwrap_or_else(|_| "{}".into())
 }
 
 /// {"url","how"} for the video `title` playing in browser `proc` ("chrome", "msedge", ...).

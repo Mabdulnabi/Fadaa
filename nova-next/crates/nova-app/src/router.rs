@@ -282,6 +282,12 @@ pub fn handle(app: &Rc<RefCell<App>>, msg: Msg, src: Src) {
         later(app, id, move || crate::store::fetch_text(&url, &opts));
         return;
     }
+    if channel == "fetch-favicon" {
+        let dir = app.borrow().core.store.file("");
+        let host = args.first().and_then(Value::as_str).unwrap_or("").to_string();
+        later(app, id, move || crate::store::fetch_favicon(dir, &host));
+        return;
+    }
     if channel == "fetch-image" {
         let dir = app.borrow().core.store.file("");
         let url = args.first().and_then(Value::as_str).unwrap_or("").to_string();

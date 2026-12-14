@@ -182,23 +182,6 @@ const ART_HOSTS: &[&str] = &[
     "is5-ssl.mzstatic.com",
     "cdn-images.dzcdn.net",
     "e-cdns-images.dzcdn.net",
-    // the sites themselves, for their own mark. Their favicon is the real logo, served by the
-    // people whose logo it is -- no third party asked what the user is listening to, and
-    // nothing of anybody's artwork copied into this repository.
-    "www.youtube.com",
-    "soundcloud.com",
-    "open.spotify.com",
-    "play.anghami.com",
-    "www.deezer.com",
-    "music.apple.com",
-    "listen.tidal.com",
-    "bandcamp.com",
-    "www.mixcloud.com",
-    "audiomack.com",
-    "www.twitch.tv",
-    "vimeo.com",
-    "www.netflix.com",
-    "shahid.mbc.net",
 ];
 
 fn parts_of(url: &str) -> Option<(&str, &str)> {
@@ -255,6 +238,24 @@ pub fn fetch_text(url: &str, opts: &Value) -> Value {
     }
 }
 
+/// A site's own mark, as a data: URL.
+///
+/// The page hands over a host and gets back that host's favicon -- the real logo, served by
+/// the people whose logo it is. It cannot ask for anything else: the path is fixed here, so
+/// this is no way to fetch arbitrary URLs through the app, and the host has to look like a
+/// host before it is used at all. Kept on disk after the first time, like the covers.
+pub fn fetch_favicon(store_dir: PathBuf, host: &str) -> Value {
+    let h = host.trim().to_lowercase();
+    let shaped = !h.is_empty()
+        && h.len() <= 253
+        && h.contains('.')
+        && h.split('.').all(|l| !l.is_empty() && l.len() <= 63 && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
+    if !shaped {
+        return json!({ "error": "bad-host" });
+    }
+    fetch_image_at(store_dir, &format!("https://{h}/favicon.ico"))
+}
+
 /// A cover, as a data: URL the page can put straight in an `img`. The page's CSP allows
 /// `data:` images and no remote ones, which is the point: the bytes come through here, where
 /// the host is checked, instead of the page reaching out itself.
@@ -268,6 +269,11 @@ pub fn fetch_image(store_dir: PathBuf, url: &str) -> Value {
     if scheme != "https" || !ART_HOSTS.contains(&host) {
         return json!({ "error": "host-not-allowed" });
     }
+    fetch_image_at(store_dir, url)
+}
+
+/// The fetching and caching itself, once something has decided the URL may be asked for.
+fn fetch_image_at(store_dir: PathBuf, url: &str) -> Value {
     let dir = store_dir.join("cache").join("art");
     let file = dir.join(hash(url));
     let bytes = match fs::read(&file) {

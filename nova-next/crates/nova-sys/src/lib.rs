@@ -158,7 +158,7 @@ pub fn start_every(emit: impl Fn(String) + Send + 'static, tick_ms: u64) -> Send
             let mut private = win::Private::new();
             let (mut last_key, mut prev_thumb): (Option<String>, String) = (None, String::new());
             let (mut thumb_ok, mut thumb_tries, mut tick) = (false, 0, 0u64);
-            let mut site = String::new();
+            let mut site = String::from("{}");
             let mut rec = false;
             let mut next = Instant::now();
             loop {
@@ -243,10 +243,10 @@ pub fn start_every(emit: impl Fn(String) + Send + 'static, tick_ms: u64) -> Send
                         site = if BROWSERS.iter().any(|b| app.contains(b)) {
                             yturl::site(&app, &i.title)
                         } else {
-                            String::new()
+                            String::from("{}")
                         };
                     }
-                    o = o.str("site", &site);
+                    o = o.raw("site", &site);
                     // ...and after those, once in a while, for as long as the track lasts.
                     // Twenty ticks is a few seconds, and a track can outlast that by forty
                     // minutes: an app that was not ready to publish its picture in the first
