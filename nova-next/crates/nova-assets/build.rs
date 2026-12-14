@@ -360,9 +360,8 @@ const PATCHES: &[(&str, &str, &str)] = &[
     ("prefs/prefs.js", "  api.setFeatures({ addrIsland: b.dataset.browser === 'addr' });\n", "  api.setFeatures({ addrIsland: b.dataset.browser === 'addr', browserLine: b.dataset.browser === 'line' });\n"),
     // ...and the line a little longer and thicker than the address bar's was, so it is seen
     ("renderer.js", "[w, h] = anchor.addr === 'line' ? [90, 3] : [anchor.sw, anchor.sh];", "[w, h] = anchor.addr === 'line' ? [120, 4] : [anchor.sw, anchor.sh];"),
-    // (1.8.7) Settings › General: the Nova strip on the taskbar (nova-app/src/taskbar.rs). Off for
-    // now and marked "Coming soon" (nova-core features.rs keeps taskbarStrip off)
-    ("prefs/index.html", "            <label class=\"row\"><b>Hide in full screen</b>", "            <label class=\"row soon\"><div class=\"txt\"><b>Show on the taskbar</b><small>Coming soon</small></div><input type=\"checkbox\" class=\"sw\" disabled></label>\n            <label class=\"row\"><b>Hide in full screen</b>"),
+    // (1.8.7) the Nova strip on the taskbar (nova-app/src/taskbar.rs). Its Settings row is now the
+    // real "Taskbar view" in prefs/index.html, so nothing is patched in here any more.
     // (1.8.7) the taskbar strip on: a verse / dhikr / du'a card shows over the strip instead of
     // the island (companion cards, with their own HTML, stay the island's)
     ("preload.js", "  copyText: (t) => ipcRenderer.send('copy-text', t),\n", "  copyText: (t) => ipcRenderer.send('copy-text', t),\n  stripCard: (c) => ipcRenderer.send('strip-card', c),\n"),

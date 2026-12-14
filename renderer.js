@@ -177,6 +177,11 @@ let hoverTimer = null;
 bridge.onHover((v) => {
   clearTimeout(hoverTimer);
   if (v) {
+    /* One-click mode (Settings > Island): the cursor passing over the island is not a reason to
+       open it -- only a click is, down in the click handler. Hover is still followed once it is
+       open, so that moving onto the open panel does not shut it under the hand, and leaving still
+       closes it; what changes is only what opens it. */
+    if (state.features.clickOpen && lastMode !== 'expanded') return;
     state.hover = true;
     render();
   } else {

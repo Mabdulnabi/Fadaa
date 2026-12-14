@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="../themes.css">
   <link rel="stylesheet" href="../miqat/fonts.css">
   <link rel="stylesheet" href="prefs.css">
+  <link rel="stylesheet" href="fadaa-settings.css">
 </head>
 <body>
   <header class="titlebar">
@@ -65,6 +66,8 @@
                 <button role="radio" data-browser="stay">Stay in place</button>
               </div>
             </div>
+            <label class="row"><div class="txt"><b>Taskbar view</b><small>While it's a line, the closed island shows on the taskbar</small></div><input type="checkbox" class="sw" data-feature="taskbarView"></label>
+            <label class="row"><div class="txt"><b>One-click mode</b><small>The island opens when you click it, not when you point at it</small></div><input type="checkbox" class="sw" data-feature="clickOpen"></label>
             <label class="row"><b>Hide in full screen</b><input type="checkbox" class="sw" data-feature="hideFullscreen"></label>
             <label class="row" id="update-row"><b>Auto-update</b><input type="checkbox" class="sw" data-feature="autoUpdate"></label>
             <div class="row"><b>Position</b><button class="btn" data-general-action="resetPosition">Reset</button></div>
@@ -319,5 +322,6 @@
   </div>
   <div class="saved" id="saved" role="status">Saved</div>
   <script src="prefs.js"></script>
+  <script src="fadaa-settings.js"></script>
 </body>
 </html>

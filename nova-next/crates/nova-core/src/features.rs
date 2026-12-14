@@ -63,6 +63,14 @@ pub fn defaults() -> Map<String, Value> {
         ("addrIsland", json!(false)),
         ("browserLine", json!(true)),   // (1.8.7) a thin line over the browser's tabs (the default); off: stay in place
         ("taskbarStrip", json!(false)), // (1.8.7) the Nova strip on the taskbar (display only)
+        // Settings > Island > Taskbar view: while the island is the thin line it is not really on
+        // screen, so the closed island shows on the taskbar instead -- the one place still visible
+        // when something else owns the top of the screen.
+        ("taskbarView", json!(false)),
+        // Settings > Island > One-click mode: the island opens on a click, not on the cursor passing
+        // over it. Pointing is faster, and that is exactly the complaint -- it opens while reaching
+        // for something behind it. A click is never an accident.
+        ("clickOpen", json!(false)),
         // performance (the battery saver turns all three on while the battery is low)
         ("noBlur", json!(false)), // solid island, no screen capture at all
         ("noAnimations", json!(false)),
