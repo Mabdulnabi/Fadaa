@@ -808,7 +808,7 @@ if src == Src::Link {
         }
         // the Research Memory window, while its plugin is on
         // فضاء Link: the island and Settings reach the same channels the window does
-        c if c.starts_with("link-") => match crate::link::channel(app, c, &args) {
+        c if c.starts_with("link-") || c.starts_with("receive-") => match crate::link::channel(app, c, &args) {
             Some(v) => v,
             None => {
                 handled = false;

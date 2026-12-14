@@ -113,6 +113,25 @@ pub fn channel(a: &Rc<RefCell<App>>, channel: &str, args: &[Value]) -> Option<Va
                 Err(_) => json!(false),
             }
         }
+        /* Receive from Phone. A phone will never run this app, so it is not asked to: it is
+         * given an address on this Wi-Fi and a QR code of it, and the page it lands on is served
+         * by this PC. The mode is off until somebody switches it on and closes itself after five
+         * minutes, which is the whole of its security made visible on screen.
+         *
+         * One at a time, whichever tab opened it. Two open ports with two codes on two tabs
+         * would be two things to remember to close.
+         */
+        "receive-state" => a.borrow().receive.state(),
+        "receive-start" => {
+            let into = if arg0.as_str() == Some("shelf") { nova_services::receive::Into::Shelf } else { nova_services::receive::Into::Folder };
+            let r = a.borrow().receive.clone();
+            json!(r.start(into))
+        }
+        "receive-stop" => {
+            let r = a.borrow().receive.clone();
+            r.stop();
+            Value::Null
+        }
         "link-open" => {
             if active(a) {
                 crate::prefs::open_kind(Kind::Link, None);

@@ -12,9 +12,10 @@
  * liked, would be a different and much larger thing.
  */
 import { useEffect, useState } from 'react';
-import { FileDown, Link2, Link2Off, Clipboard, Upload } from 'lucide-react';
+import { FileDown, Link2, Link2Off, Clipboard, Upload, QrCode } from 'lucide-react';
 
 import bridge from '../lib/nova';
+import ReceiveFromPhone from '../ui/ReceiveFromPhone';
 
 const bytes = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -22,6 +23,10 @@ const clock = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digi
 
 export default function Link() {
   const [s, setS] = useState({});
+  /* "Receive from Phone" takes the whole tab while it is open, because what it shows is a code
+     to be read across a room and a square to be pointed at — both of which want the room this
+     panel has, and neither of which is worth half of it. */
+  const [receiving, setReceiving] = useState(false);
 
   useEffect(() => {
     const read = () => Promise.resolve(bridge.link.state()).then((v) => setS(v || {}));
@@ -36,6 +41,8 @@ export default function Link() {
   const device = paired.find((d) => d.live) || paired[0];
   const live = !!device?.live;
   const last = s.last;
+
+  if (receiving) return <ReceiveFromPhone into="folder" onBack={() => setReceiving(false)} />;
 
   return (
     <div className="flex h-full flex-col gap-2">
@@ -62,6 +69,23 @@ export default function Link() {
                   : device.online
                     ? 'Click to connect'
                     : 'Not connected'}
+          </small>
+        </span>
+      </button>
+
+      {/* the phone, which will never run this app and is not asked to */}
+      <button
+        type="button"
+        onClick={() => setReceiving(true)}
+        className="flex shrink-0 items-center gap-2.5 rounded-ctl bg-s1 px-2.5 py-2 text-start transition-colors hover:bg-s1-hi"
+      >
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-ctl bg-s2 text-ink-2">
+          <QrCode size={14} strokeWidth={2.2} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <b className="block text-[12px] font-semibold text-ink">Receive from Phone</b>
+          <small className="block truncate text-[10.5px] text-ink-3">
+            A code to scan, or an address to type, on this Wi-Fi
           </small>
         </span>
       </button>

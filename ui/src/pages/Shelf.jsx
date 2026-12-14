@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { FileStack, FolderOpen, Trash2, X } from 'lucide-react';
+import { FileStack, FolderOpen, Trash2, X, QrCode } from 'lucide-react';
 import bridge from '../lib/nova';
+import ReceiveFromPhone from '../ui/ReceiveFromPhone';
 
 /* Files dropped on the island, waiting to be used somewhere else.
  *
@@ -18,8 +19,24 @@ const timeLeft = (until) => {
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h`;
 };
 
+/* ...and files that never were on this PC: a phone on the same Wi-Fi sends them straight onto
+   the shelf, which is the shelf's own question asked of a device that will never run this app. */
+function FromPhone({ onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-[24px] shrink-0 items-center gap-1.5 rounded-ctl bg-s1 px-2.5 text-[11px] font-semibold text-ink-3 transition-colors hover:bg-s1-hi hover:text-white"
+    >
+      <QrCode size={11} strokeWidth={2.2} />
+      Receive from Phone
+    </button>
+  );
+}
+
 export default function Shelf() {
   const [items, setItems] = useState([]);
+  const [receiving, setReceiving] = useState(false);
   const [, tick] = useState(0);
 
   useEffect(() => {
@@ -30,6 +47,8 @@ export default function Shelf() {
     return () => { off(); clearInterval(t); };
   }, []);
 
+  if (receiving) return <ReceiveFromPhone into="shelf" onBack={() => setReceiving(false)} />;
+
   if (!items.length) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 px-10 text-center text-ink-3">
@@ -37,6 +56,7 @@ export default function Shelf() {
         <p className="text-[11.5px] leading-relaxed">
           Drop files on the island to keep them here, then drag them out where you need them.
         </p>
+        <FromPhone onClick={() => setReceiving(true)} />
       </div>
     );
   }
@@ -45,10 +65,11 @@ export default function Shelf() {
     <div className="flex h-full w-full flex-col gap-1.5">
       <div className="flex shrink-0 items-center gap-2">
         <span className="text-[11px] text-ink-3">{items.length} {items.length === 1 ? 'file' : 'files'}</span>
+        <div className="ms-auto"><FromPhone onClick={() => setReceiving(true)} /></div>
         <button
           type="button"
           onClick={() => bridge.shelf.clear()}
-          className="ms-auto flex h-[24px] items-center gap-1.5 rounded-ctl bg-s1 px-2.5 text-[11px] font-semibold text-ink-3 transition-colors hover:bg-bad/20 hover:text-bad"
+          className="flex h-[24px] items-center gap-1.5 rounded-ctl bg-s1 px-2.5 text-[11px] font-semibold text-ink-3 transition-colors hover:bg-bad/20 hover:text-bad"
         >
           <Trash2 size={11} strokeWidth={2} />
           Clear

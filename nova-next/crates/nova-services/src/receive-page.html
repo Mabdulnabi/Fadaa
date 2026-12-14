@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Fadaa &middot; Send Files to Laptop</title>
+<style>
+  /* Served by the PC the phone is sending to, over the local Wi-Fi. No font, no script and no
+     picture from anywhere else: the page has no address but the one it came from. */
+  :root {
+    --ink: #07080c;
+    --card: #14161d;
+    --card-hi: #1b1e27;
+    --line: #ffffff14;
+    --text: #e8eeff;
+    --text-2: #aab4d4;
+    --text-3: #6f7b9e;
+    --on: #0a84ff;
+    --good: #30d158;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--ink);
+    color: var(--text);
+    font: 15px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif;
+    padding: 22px 18px calc(28px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 18px;
+  }
+
+  /* ---- the mark ---- */
+  .head { display: flex; align-items: center; gap: 12px; }
+  /* the logo goes here: drop a file in and point this at it. Until then it is the empty square
+     it is meant to be, at the size the real one will be, so nothing moves when it arrives. */
+  .logo {
+    width: 44px; height: 44px; border-radius: 13px; flex: none;
+    background: var(--card-hi); border: 1px solid var(--line);
+    background-image: url("logo.png"); background-size: cover; background-position: center;
+  }
+  .head b { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+  .badge {
+    display: inline-block; margin-inline-start: 8px; padding: 2px 8px; border-radius: 7px;
+    background: rgba(10,132,255,.16); color: #6cb6ff;
+    font-size: 10.5px; font-weight: 700; letter-spacing: .08em; vertical-align: 3px;
+  }
+  .head small { display: block; font-size: 12.5px; color: var(--text-3); margin-top: 1px; }
+
+  /* ---- which PC, and that it is actually there ---- */
+  .device {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px;
+  }
+  .device b { display: block; font-size: 15px; font-weight: 700; }
+  .device .live { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--good); margin-top: 2px; }
+  .dot { width: 8px; height: 8px; border-radius: 5px; background: var(--good); flex: none; }
+  .wifi {
+    margin-inline-start: auto; flex: none; padding: 6px 12px; border-radius: 10px;
+    background: var(--card-hi); color: var(--text-2); font-size: 12.5px; font-weight: 600;
+  }
+
+  /* ---- where a file is chosen ---- */
+  .pick {
+    border: 1.5px dashed var(--line); border-radius: 18px; padding: 30px 20px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+    cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .pick:active, .pick.over { border-color: var(--on); background: rgba(10,132,255,.07); }
+  .pick .up {
+    width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
+    background: rgba(10,132,255,.14); color: #6cb6ff; margin-bottom: 2px;
+  }
+  .pick .up svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .pick b { font-size: 16px; font-weight: 700; }
+  .pick small { font-size: 12.5px; color: var(--text-3); }
+  input[type=file] { display: none; }
+
+  /* ---- or a line of text ---- */
+  textarea {
+    width: 100%; min-height: 86px; resize: vertical;
+    background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 16px;
+    padding: 14px 16px; font: inherit;
+  }
+  textarea::placeholder { color: var(--text-3); }
+  textarea:focus { outline: none; border-color: var(--on); }
+
+  /* ---- what has been chosen ---- */
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .list:empty { display: none; }
+  .item {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--card); border-radius: 14px; padding: 11px 14px; font-size: 13.5px;
+  }
+  .item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item small { margin-inline-start: auto; flex: none; color: var(--text-3); font-size: 12px; }
+  .item.ok small { color: var(--good); }
+  .item.bad small { color: #ff453a; }
+  .bar { height: 3px; border-radius: 2px; background: var(--card-hi); overflow: hidden; margin-top: 6px; }
+  .bar i { display: block; height: 100%; background: var(--on); width: 0; transition: width .2s; }
+
+  /* ---- send ---- */
+  .go {
+    margin-top: auto; width: 100%; border: 0; border-radius: 16px; padding: 17px;
+    background: var(--card-hi); color: var(--text-3);
+    font: 600 16px/1 inherit; font-family: inherit; cursor: pointer;
+  }
+  .go.ready { background: var(--on); color: #fff; }
+  .foot { text-align: center; font-size: 11.5px; color: var(--text-3); }
+</style>
+</head>
+<body>
+
+  <div class="head">
+    <i class="logo" aria-hidden="true"></i>
+    <div>
+      <b>&#1601;&#1590;&#1575;&#1569;<span class="badge">LINK</span></b>
+      <small>Send Files to Laptop</small>
+    </div>
+  </div>
+
+  <div class="device">
+    <i class="dot" aria-hidden="true"></i>
+    <div>
+      <b id="device">__DEVICE__</b>
+      <span class="live">Connected to the Local Network</span>
+    </div>
+    <span class="wifi">Wi-Fi</span>
+  </div>
+
+  <label class="pick" id="pick">
+    <i class="up" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></i>
+    <b>Select Photo, Video, or File</b>
+    <small>You can choose many at once from the Gallery / Files</small>
+    <input type="file" id="file" multiple>
+  </label>
+
+  <textarea id="text" placeholder="&#8230;or type something to send to the clipboard"></textarea>
+
+  <div class="list" id="list"></div>
+
+  <button class="go" id="go" type="button">Select the file to get started</button>
+  <p class="foot">&#128274; Direct transfer via local Wi-Fi &middot; Secure without internet</p>
+
+<script>
+/* Everything here is relative to where this page came from, which is the PC itself. The phone
+   never learns an address and never reaches anything else. */
+(function () {
+  var base = location.pathname.replace(/\/$/, '');
+  var picked = [];
+  var $ = function (id) { return document.getElementById(id); };
+
+  function human(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+
+  function draw() {
+    var text = $('text').value.trim();
+    var n = picked.length;
+    var go = $('go');
+    go.classList.toggle('ready', n > 0 || !!text);
+    go.textContent = n > 0 ? ('Send ' + n + (n === 1 ? ' file' : ' files')) : text ? 'Send the text' : 'Select the file to get started';
+    var list = $('list');
+    list.textContent = '';
+    picked.forEach(function (f, i) {
+      var row = document.createElement('div');
+      row.className = 'item';
+      row.id = 'it' + i;
+      var s = document.createElement('span');
+      s.textContent = f.name;
+      var sm = document.createElement('small');
+      sm.textContent = human(f.size);
+      row.appendChild(s);
+      row.appendChild(sm);
+      list.appendChild(row);
+    });
+  }
+
+  $('file').addEventListener('change', function (e) { picked = Array.prototype.slice.call(e.target.files); draw(); });
+  $('text').addEventListener('input', draw);
+
+  function put(f, i) {
+    return new Promise(function (done) {
+      var row = $('it' + i);
+      var x = new XMLHttpRequest();
+      x.open('POST', base + '/file?name=' + encodeURIComponent(f.name));
+      x.setRequestHeader('content-type', 'application/octet-stream');
+      x.upload.onprogress = function (e) {
+        if (row && e.lengthComputable) row.lastChild.textContent = Math.round((e.loaded / e.total) * 100) + '%';
+      };
+      x.onload = function () {
+        if (row) { row.className = 'item ' + (x.status === 200 ? 'ok' : 'bad'); row.lastChild.textContent = x.status === 200 ? 'Sent' : 'Failed'; }
+        done();
+      };
+      x.onerror = function () {
+        if (row) { row.className = 'item bad'; row.lastChild.textContent = 'Failed'; }
+        done();
+      };
+      x.send(f);
+    });
+  }
+
+  $('go').addEventListener('click', async function () {
+    var text = $('text').value.trim();
+    if (text) {
+      await fetch(base + '/text', { method: 'POST', body: text });
+      $('text').value = '';
+    }
+    for (var i = 0; i < picked.length; i++) await put(picked[i], i);
+    if (picked.length) { picked = []; $('file').value = ''; }
+    draw();
+  });
+
+  // the window closes after five minutes; the page says so rather than failing silently
+  setInterval(function () {
+    fetch(base + '/state').then(function (r) { return r.json(); }).then(function (s) {
+      if (s.left <= 0) throw 0;
+      $('device').textContent = s.device;
+    }).catch(function () {
+      $('go').classList.remove('ready');
+      $('go').textContent = 'Receive mode has ended on the PC';
+    });
+  }, 5000);
+
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -121,6 +121,7 @@ pub struct App {
     /// the to-do list of the built-in Tasks plugin (1.8.3)
     pub tasks: Arc<nova_services::tasks::Tasks>,
     pub link: Arc<nova_services::link::Link>,
+    pub receive: Arc<nova_services::receive::Receive>,
     pub shots: Arc<nova_services::screenshot::Screenshots>,
     pub prefs: Option<prefs::Prefs>,
     pub radio: Option<prefs::Prefs>,
@@ -722,7 +723,21 @@ fn run() -> Result<(), String> {
     let dir = data_dir();
     nova_core::log::init(dir.clone(), &format!("start {} webview2 ({})", env!("CARGO_PKG_VERSION"), if startup::store() { "store" } else { "direct" }));
     // one running copy: a second launch only brings the island forward
-    if mock.is_none() && !startup::first_instance(if startup::installed() { "single" } else { "dev" }) {
+    // ...and a copy pointed at its own data folder with --data is its own app, not a second
+    // launch of this one: two of them on one PC is how فضاء Link gets tested at all.
+    let tag = match arg("--data") {
+        Some(d) => {
+            // FNV-1a over the folder: a name, not a secret -- all it has to do is differ
+            let mut h: u64 = 0xcbf29ce484222325;
+            for b in d.to_lowercase().bytes() {
+                h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+            }
+            format!("data.{h:x}")
+        }
+        None if startup::installed() => "single".to_string(),
+        None => "dev".to_string(),
+    };
+    if mock.is_none() && !startup::first_instance(&tag) {
         // the island window shows up a moment after the copy starts; a copy that never made one
         // is stuck, and is logged so a report shows it
         let mut other = startup::other_window();
@@ -861,9 +876,16 @@ fn run() -> Result<(), String> {
     let plugins = nova_services::plugins::Plugins::new(ctx.clone());
     let tasks = nova_services::tasks::Tasks::new(ctx.clone());
     let link = nova_services::link::Link::new(ctx.clone());
+    // Receive from Phone: one at a time, whichever tab opened it (link.rs channel())
+    let receive = nova_services::receive::Receive::new(ctx.clone());
+    {
+        // what a phone sends into the shelf goes on the shelf, not merely into a folder
+        let shelf = shelf.clone();
+        *receive.on_file.lock().unwrap() = Some(std::sync::Arc::new(move |p: &str| shelf.add(&[p.to_string()], 0.0)));
+    }
     let app_notify = nova_services::appnotify::AppNotify::new(ctx.clone());
     let shots = nova_services::screenshot::Screenshots::new(ctx.clone(), shelf.clone());
-    let app_rc = Rc::new(RefCell::new(App { core: core::Core::new(win, send, Store::new(dir.clone()), features), glass: glass::Glass::new(), env: None, page: None, sys, sys_lines: line_rx, bus, bus_rx, shared_features, system, prayer, network, privacy, apps, shelf, downloads, news, calendar, plugins, shots, updater, app_notify, prefs: None, radio: None, tasks_win: None, research_win: None, link_win: None, tasks, link, radio_now: serde_json::json!({}), clip_seq: None }));
+    let app_rc = Rc::new(RefCell::new(App { core: core::Core::new(win, send, Store::new(dir.clone()), features), glass: glass::Glass::new(), env: None, page: None, sys, sys_lines: line_rx, bus, bus_rx, shared_features, system, prayer, network, privacy, apps, shelf, downloads, news, calendar, plugins, shots, updater, app_notify, prefs: None, radio: None, tasks_win: None, research_win: None, link_win: None, tasks, link, receive, radio_now: serde_json::json!({}), clip_seq: None }));
     APP.with(|a| *a.borrow_mut() = Some(app_rc.clone()));
 
     // HardwareMediaKeyHandling off, like nova.js: the island's own audio (Quran Radio, the adhan)
@@ -873,7 +895,9 @@ fn run() -> Result<(), String> {
     // tests: --devtools-port N drives the pages from a script (its own WebView folder, so it
     // doesn't join the installed app's browser, which would ignore the port)
     let (web_dir, web_args) = match arg("--devtools-port") {
-        Some(port) => (format!("{}\\Fadaa\\EBWebView-test", std::env::var("LOCALAPPDATA").unwrap_or_default()), format!("--autoplay-policy=no-user-gesture-required --disable-features=HardwareMediaKeyHandling --remote-debugging-port={port}")),
+        // ...one browser folder per port, so two test copies can run at once (فضاء Link needs
+        // two of them); WebView2 refuses a second environment on a folder already in use
+        Some(port) => (format!("{}\\Fadaa\\EBWebView-test-{port}", std::env::var("LOCALAPPDATA").unwrap_or_default()), format!("--autoplay-policy=no-user-gesture-required --disable-features=HardwareMediaKeyHandling --remote-debugging-port={port}")),
         None => (format!("{}\\Fadaa\\EBWebView", std::env::var("LOCALAPPDATA").unwrap_or_default()), "--autoplay-policy=no-user-gesture-required --disable-features=HardwareMediaKeyHandling".to_string()),
     };
     let env = nova_web::environment(&web_dir, &web_args).map_err(|e| format!("WebView2: {e}"))?;

@@ -9,6 +9,7 @@ pub mod netspeed;
 pub mod news;
 pub mod plugins;
 pub mod prayer;
+pub mod receive;
 pub mod privacy;
 pub mod system;
 pub mod tasks;

@@ -40,7 +40,7 @@ const call = async (path, fallback, ...args) => {
  * dot for something the user already saw. */
 const last = new Map();
 const tapped = new Set();
-const SNAPSHOTS = ['onStats', 'onWeather', 'onNetwork', 'onPrivacy', 'onMedia', 'onClipboard', 'onPrayer', 'onFeatures', 'onShelf', 'onTasks', 'onLink'];
+const SNAPSHOTS = ['onStats', 'onWeather', 'onNetwork', 'onPrivacy', 'onMedia', 'onClipboard', 'onPrayer', 'onFeatures', 'onShelf', 'onTasks', 'onLink', 'onReceive'];
 
 /** Subscribe to a bridge event. Always returns an unsubscribe, even with no bridge, so callers
  *  never have to check before cleaning up. `replay` marks a feed as a state snapshot. */
@@ -191,6 +191,17 @@ export const bridge = {
     reveal: (p) => api?.linkReveal?.(p),
   },
   onLink: (fn) => on('onLink', fn, true),
+
+  /* Receive from Phone, shared by فضاء Link and the File Shelf. The panel asks for it to be
+     opened and closed and draws what comes back; the address, the token and the five minutes
+     are the app's, because they are what makes the open port safe. */
+  receive: {
+    state: () => call('receiveState', {}),
+    start: (into) => call('receiveStart', false, into),
+    stop: () => call('receiveStop', null),
+  },
+  onReceive: (fn) => on('onReceive', fn, true),
+  copyText: (t) => api?.copyText?.(t),
 
   /* Text out as a file the person keeps. The app picks the folder and cleans the name; this
      only says what to call it and what is in it. Returns the path, or '' if it did not go. */
