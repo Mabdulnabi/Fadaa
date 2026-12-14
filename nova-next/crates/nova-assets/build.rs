@@ -124,7 +124,7 @@ const PATCHES: &[(&str, &str, &str)] = &[
         "preload.js",
         "  pluginSet: (id, key, value) => ipcRenderer.send('plugin-setting', id, key, value),\n",
         "  pluginSet: (id, key, value) => ipcRenderer.send('plugin-setting', id, key, value),\n  radioOpen: () => ipcRenderer.send('radio-open'),\n  appNotifyOpen: (id) => ipcRenderer.send('app-notify-open', id),\n  radioNow: (s) => ipcRenderer.send('radio-now', s),\n  radioSuwar: () => ipcRenderer.invoke('radio-suwar'),\n  onRadioPlay: on('radio-play'),\n  pluginEnable: (id, on) => ipcRenderer.send('plugin-enable', id, on),\n  exportText: (name, body) => ipcRenderer.invoke('export-text', name, body),\n  pluginsList: () => ipcRenderer.invoke('plugins-list'),
-  researchOpen: () => ipcRenderer.invoke('research-open'),\n",
+  researchOpen: () => ipcRenderer.invoke('research-open'),\n  linkOpen: () => ipcRenderer.invoke('link-open'),\n  linkState: () => ipcRenderer.invoke('link-state'),\n  onLink: on('link'),\n  linkSendClip: () => ipcRenderer.invoke('link-send-clip'),\n  linkSendFiles: () => ipcRenderer.invoke('link-send-files'),\n  linkConnect: (id) => ipcRenderer.invoke('link-connect', id),\n  linkReveal: (p) => ipcRenderer.invoke('link-reveal', p),\n",
     ),
     // other apps' notifications on the island, off by default (1.8)
     (
@@ -253,7 +253,7 @@ const PATCHES: &[(&str, &str, &str)] = &[
     (
         "prefs/preload.js",
         "  onWidgets: on('widgets'),\n",
-        "  onWidgets: on('widgets'),\n  updateState: () => ipcRenderer.invoke('update-state'),\n  updateNow: () => ipcRenderer.send('update-now'),\n  onUpdate: on('update'),\n  checkUpdates: () => ipcRenderer.send('update-check'),\n  onUpdateCheck: on('update-check'),\n",
+        "  onWidgets: on('widgets'),\n  updateState: () => ipcRenderer.invoke('update-state'),\n  updateNow: () => ipcRenderer.send('update-now'),\n  onUpdate: on('update'),\n  checkUpdates: () => ipcRenderer.send('update-check'),\n  onUpdateCheck: on('update-check'),\n  linkState: () => ipcRenderer.invoke('link-state'),\n  onLink: on('link'),\n  linkOpen: () => ipcRenderer.invoke('link-open'),\n  linkUnpair: (id) => ipcRenderer.invoke('link-unpair', id),\n",
     ),
     ("preload.js", "  onUpdate: on('update'),\n", "  onUpdate: on('update'),\n  onUpdateNow: on('update-now'),\n"),
     // Copy the reminder (1.8.6): a button beside the card's close one (pages/views/reminders-copy.js)
@@ -592,7 +592,7 @@ fn main() {
         writeln!(code, "    ({rel:?}, include_bytes!({path:?}), {:?}),", mime(rel)).unwrap();
     }
     code.push_str("];\n");
-    for (name, rel) in [("PRELOAD_NOVA", "preload.js"), ("PRELOAD_PREFS", "prefs/preload.js"), ("PRELOAD_MINI", "mini/preload.js"), ("PRELOAD_RADIO", "radio/preload.js"), ("PRELOAD_TASKS", "tasks/preload.js"), ("PRELOAD_RESEARCH", "research/preload.js")] {
+    for (name, rel) in [("PRELOAD_NOVA", "preload.js"), ("PRELOAD_PREFS", "prefs/preload.js"), ("PRELOAD_MINI", "mini/preload.js"), ("PRELOAD_RADIO", "radio/preload.js"), ("PRELOAD_TASKS", "tasks/preload.js"), ("PRELOAD_RESEARCH", "research/preload.js"), ("PRELOAD_LINK", "link/preload.js")] {
         let path = abs(rel);
         let bytes = fs::read(Path::new(&path)).unwrap();
         writeln!(manifest, "{:x}  {rel}", Sha256::digest(&bytes)).unwrap();

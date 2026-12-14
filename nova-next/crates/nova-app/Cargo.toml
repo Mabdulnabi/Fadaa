@@ -16,6 +16,7 @@ nova-assets = { path = "../nova-assets" }
 nova-core = { path = "../nova-core" }
 nova-sys = { path = "../nova-sys" }
 nova-services = { path = "../nova-services" }
+nova-sign = { path = "../nova-sign" }
 nova-render = { path = "../nova-render" }
 webview2-com = "=0.39.1"
 serde_json = "1"

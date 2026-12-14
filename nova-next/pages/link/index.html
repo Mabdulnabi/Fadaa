@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'">
+  <title>Fadaa Link</title>
+  <link rel="stylesheet" href="../fonts/fonts.css">
+  <link rel="stylesheet" href="link.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-title">
+      <h1 id="t-title">Fadaa Link</h1>
+      <p id="t-sub" class="sub">Your phones and tablets and this PC, on the same Wi-Fi</p>
+    </div>
+    <div class="bar-acts">
+      <button id="min" class="icon" type="button" aria-label="Minimise">&#8211;</button>
+      <button id="close" class="icon" type="button" aria-label="Close">&#215;</button>
+    </div>
+  </header>
+
+  <main class="body">
+    <!-- nothing paired yet -->
+    <section id="blank" class="group" hidden>
+      <div class="card">
+        <div class="row col">
+          <p id="t-none" class="lead">No device linked yet.</p>
+          <p id="t-none-sub" class="sub">Turn it on to link your phone: what you copy and your files go both ways.</p>
+          <button id="pair" class="primary" type="button">Link a phone</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- the six digits, on both screens -->
+    <section id="pairing" class="group" hidden>
+      <div class="card">
+        <div class="row col">
+          <p id="t-looking" class="lead">Looking for your devices&#8230;</p>
+          <p id="code" class="code"></p>
+          <p id="t-waiting" class="sub">Waiting for the device to say how it is&#8230;</p>
+          <div class="acts">
+            <button id="confirm" class="primary" type="button" hidden>Link a phone or a tablet</button>
+            <button id="cancel" class="ghost" type="button">Unlink</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- what is paired -->
+    <section id="devices" class="group" hidden>
+      <h2 id="t-devices">Link a phone or a tablet</h2>
+      <div id="list" class="card"></div>
+      <div class="card">
+        <div class="row">
+          <i class="r-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg></i>
+          <div class="txt"><b id="t-add">Add a device</b><small id="t-add-sub">Only on your Wi-Fi, encrypted, no account</small></div>
+          <button id="pair2" class="btn" type="button">Link another device</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- moving something -->
+    <section id="send" class="group" hidden>
+      <h2 id="t-send">Send what I copied</h2>
+      <div class="card">
+        <div class="row">
+          <i class="r-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M15 9V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></svg></i>
+          <div class="txt"><b id="t-clip">Send what I copied</b><small id="t-clip-sub">What you copy here goes to your devices, and back</small></div>
+          <button id="send-clip" class="btn" type="button">Send what I copied</button>
+        </div>
+        <div class="row">
+          <i class="r-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg></i>
+          <div class="txt"><b id="t-files">Send files</b><small id="t-files-sub">Files from your devices</small></div>
+          <button id="send-files" class="btn" type="button">Send files</button>
+        </div>
+      </div>
+      <div id="drop" class="drop"><span id="t-drop">Let go here</span></div>
+    </section>
+
+    <!-- the last thing that arrived -->
+    <section id="last-wrap" class="group" hidden>
+      <div class="card">
+        <button id="last" class="row last" type="button">
+          <i class="r-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21V9"/><path d="M7 13l5-5 5 5"/><path d="M4 4h16"/></svg></i>
+          <div class="txt"><b id="last-text"></b><small id="last-sub"></small></div>
+        </button>
+      </div>
+    </section>
+
+    <p id="foot" class="foot">Only on your Wi-Fi, encrypted, no account</p>
+  </main>
+
+  <script src="link.js" type="module"></script>
+</body>
+</html>

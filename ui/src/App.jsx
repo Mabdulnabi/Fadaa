@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Bell, Clipboard, Cpu, Droplets, FileStack, ListTodo, Moon, Music,
   NotebookPen, SlidersHorizontal, Timer, Sun, Cloud, CloudRain, CloudSnow, CloudFog, CloudLightning,
-  Package, FlaskConical, Radio as RadioIcon,
+  Package, FlaskConical, Radio as RadioIcon, Link2,
 } from 'lucide-react';
 import bridge from './lib/nova';
 import Shell from './ui/Shell';
@@ -13,6 +13,7 @@ import Mixer from './pages/Mixer';
 import Plugins from './pages/Plugins';
 import Radio from './pages/Radio';
 import Research from './pages/Research';
+import LinkPage from './pages/Link';
 import Note from './pages/Note';
 import Notifications from './pages/Notifications';
 import Prayer from './pages/Prayer';
@@ -52,6 +53,9 @@ const PLUGIN_PAGES = [
   { id: 'tasks', after: 'control', tab: { key: 'tasks', label: 'Tasks', icon: ListTodo, page: Tasks } },
   { id: 'quran-radio', after: 'prayer', tab: { key: 'radio', label: 'Quran Radio', icon: RadioIcon, page: Radio } },
   { id: 'research-memory', after: 'plugins', tab: { key: 'research', label: 'Research Memory', icon: FlaskConical, page: Research } },
+  // فضاء Link sits beside the shelf, because what it does is the shelf's question asked of
+  // another machine: where did that file go, and did it arrive.
+  { id: 'fadaa-link', after: 'shelf', tab: { key: 'link', label: 'Fadaa Link', icon: Link2, page: LinkPage } },
 ];
 
 /* The weather feed names a condition; these are the faces we give those names. Anything the

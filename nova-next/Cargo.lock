@@ -298,6 +298,7 @@ dependencies = [
  "nova-core",
  "nova-render",
  "nova-services",
+ "nova-sign",
  "nova-sys",
  "nova-web",
  "serde_json",

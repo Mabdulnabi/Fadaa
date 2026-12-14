@@ -40,7 +40,7 @@ const call = async (path, fallback, ...args) => {
  * dot for something the user already saw. */
 const last = new Map();
 const tapped = new Set();
-const SNAPSHOTS = ['onStats', 'onWeather', 'onNetwork', 'onPrivacy', 'onMedia', 'onClipboard', 'onPrayer', 'onFeatures', 'onShelf', 'onTasks'];
+const SNAPSHOTS = ['onStats', 'onWeather', 'onNetwork', 'onPrivacy', 'onMedia', 'onClipboard', 'onPrayer', 'onFeatures', 'onShelf', 'onTasks', 'onLink'];
 
 /** Subscribe to a bridge event. Always returns an unsubscribe, even with no bridge, so callers
  *  never have to check before cleaning up. `replay` marks a feed as a state snapshot. */
@@ -178,6 +178,19 @@ export const bridge = {
   /* The Research Memory window. The island cannot be typed into -- its window never takes the
      keyboard -- so a record is written there, and the panel only shows what is written. */
   researchOpen: () => call('researchOpen', null),
+
+  /* فضاء Link. Reading and two verbs: the panel never reads the clipboard and never names a
+     file -- it says "send what I copied" and "send files", and the app decides what that means.
+     Pairing needs a code read off two screens, so that lives in the Link window. */
+  link: {
+    state: () => call('linkState', {}),
+    open: () => api?.linkOpen?.(),
+    connect: (id) => api?.linkConnect?.(id),
+    sendClip: () => call('linkSendClip', false),
+    sendFiles: () => call('linkSendFiles', false),
+    reveal: (p) => api?.linkReveal?.(p),
+  },
+  onLink: (fn) => on('onLink', fn, true),
 
   /* Text out as a file the person keeps. The app picks the folder and cleans the name; this
      only says what to call it and what is in it. Returns the path, or '' if it did not go. */

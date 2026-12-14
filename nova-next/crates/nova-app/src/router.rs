@@ -34,6 +34,7 @@ pub enum Src {
     Radio = 3,
     Tasks = 4,
     Research = 5,
+    Link = 6,
 }
 
 const SRC_SLOTS: u64 = 8;
@@ -69,6 +70,7 @@ pub fn answer(app: &Rc<RefCell<App>>, id: u64, v: Value) {
         3 => crate::prefs::page(app, crate::prefs::Kind::Radio),
         4 => crate::prefs::page(app, crate::prefs::Kind::Tasks),
         5 => crate::prefs::page(app, crate::prefs::Kind::Research),
+        6 => crate::prefs::page(app, crate::prefs::Kind::Link),
         _ => None,
     };
     if let Some(p) = page {
@@ -254,6 +256,14 @@ pub fn handle(app: &Rc<RefCell<App>>, msg: Msg, src: Src) {
     if src == Src::Radio {
         if let (Some(v), Some(id)) = (crate::radio::channel(app, &channel, &args), id) {
             answer(app, id, v);
+        }
+        return;
+    }
+if src == Src::Link {
+        if let Some(v) = crate::link::channel(app, &channel, &args) {
+            if let Some(id) = id {
+                answer(app, id, v);
+            }
         }
         return;
     }
@@ -797,6 +807,14 @@ pub fn handle(app: &Rc<RefCell<App>>, msg: Msg, src: Src) {
             Value::Null
         }
         // the Research Memory window, while its plugin is on
+        // فضاء Link: the island and Settings reach the same channels the window does
+        c if c.starts_with("link-") => match crate::link::channel(app, c, &args) {
+            Some(v) => v,
+            None => {
+                handled = false;
+                Value::Null
+            }
+        },
         "research-open" => {
             if crate::research::active(app) {
                 crate::prefs::open_kind(crate::prefs::Kind::Research, None);

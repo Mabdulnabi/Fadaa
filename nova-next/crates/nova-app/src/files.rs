@@ -67,3 +67,33 @@ pub fn pick(owner: Option<HWND>, title: &str, folder: bool, filter: Option<(&str
         s
     }
 }
+
+/// The Open dialog, several files at once (فضاء Link: "Send files"). The page never names a path:
+/// it asks, and what comes back is whatever the person picked in the app's own dialog.
+pub fn pick_many(owner: Option<HWND>, title: &str) -> Option<Vec<String>> {
+    use windows::Win32::{
+        System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_INPROC_SERVER},
+        UI::Shell::{FileOpenDialog, IFileOpenDialog, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, SIGDN_FILESYSPATH},
+    };
+    unsafe {
+        let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let _ = d.SetTitle(&HSTRING::from(title));
+        let opts = d.GetOptions().ok()? | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_ALLOWMULTISELECT;
+        let _ = d.SetOptions(opts);
+        d.Show(owner).ok()?;
+        let items = d.GetResults().ok()?;
+        let n = items.GetCount().ok()?;
+        let mut out = Vec::new();
+        for i in 0..n.min(20) {
+            if let Ok(item) = items.GetItemAt(i) {
+                if let Ok(p) = item.GetDisplayName(SIGDN_FILESYSPATH) {
+                    if let Ok(s) = p.to_string() {
+                        out.push(s);
+                    }
+                    CoTaskMemFree(Some(p.0 as _));
+                }
+            }
+        }
+        (!out.is_empty()).then_some(out)
+    }
+}

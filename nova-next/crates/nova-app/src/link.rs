@@ -1,0 +1,174 @@
+// The فضاء Link window and what the island asks of it (the فضاء Link plugin).
+//
+// The island is a notch: its window is created WS_EX_NOACTIVATE so that touching it never takes
+// the keyboard away from whatever the person is working in. A pairing code has to be read and
+// confirmed, and a device list has to be worked through, so both live in a window of their own.
+// The transport itself is the Link service (nova-services/link.rs); this only carries the
+// window's requests to it and the service's state back out.
+use std::{cell::RefCell, rc::Rc};
+
+use serde_json::{json, Value};
+
+use crate::{prefs::Kind, App};
+
+/// Whether the فضاء Link plugin is installed and on.
+pub fn active(a: &Rc<RefCell<App>>) -> bool {
+    let list = a.borrow().plugins.active();
+    list.as_array().is_some_and(|l| l.iter().any(|p| p["kind"] == "link"))
+}
+
+/// The plugin list changed: the sockets follow the plugin, and the window goes when it does.
+pub fn plugins_changed(a: &Rc<RefCell<App>>) {
+    let on = active(a);
+    a.borrow().link.set_active(on);
+    if !on {
+        crate::prefs::close_kind(Kind::Link);
+    }
+}
+
+/// Everything the window needs when it opens, on top of the live state.
+fn data(a: &Rc<RefCell<App>>) -> Value {
+    let s = a.borrow();
+    let f = s.core.features.get();
+    json!({
+        "state": s.link.state(),
+        "lang": f.get("prefsLang").cloned().unwrap_or(json!("en")),
+        "settings": {
+            "clipboard": s.core.features.bool("linkClipboard"),
+            "images": s.core.features.bool("linkImages"),
+            "files": s.core.features.bool("linkFiles"),
+        },
+    })
+}
+
+/// Messages from the window (link/preload.js) and from the island.
+pub fn channel(a: &Rc<RefCell<App>>, channel: &str, args: &[Value]) -> Option<Value> {
+    let arg0 = args.first().cloned().unwrap_or(Value::Null);
+    let link = a.borrow().link.clone();
+    let v = match channel {
+        "link-data" => data(a),
+        "link-state" => link.state(),
+        "link-pair" => {
+            link.pair_start();
+            Value::Null
+        }
+        "link-pair-cancel" => {
+            link.pair_cancel();
+            Value::Null
+        }
+        // the person has read the same six digits off both screens
+        "link-pair-confirm" => {
+            link.pair_confirm();
+            Value::Null
+        }
+        "link-connect" => {
+            if let Some(id) = arg0.as_str() {
+                link.connect(id);
+            }
+            Value::Null
+        }
+        "link-disconnect" => {
+            link.disconnect();
+            Value::Null
+        }
+        "link-unpair" => {
+            if let Some(id) = arg0.as_str() {
+                link.unpair(id);
+            }
+            Value::Null
+        }
+        // "Send what I copied": the island and the window both ask for this, and neither of them
+        // is handed the clipboard to read -- the app takes it and puts it on the wire.
+        "link-send-clip" => json!(link.send_text(&nova_sys::clip::read_text())),
+        "link-send-text" => json!(arg0.as_str().is_some_and(|t| link.send_text(t))),
+        // "Send files": the app's own picker, so the page never names a path it was not given
+        "link-send-files" => {
+            let hwnd = a.borrow().link_win.as_ref().map(|p| p.hwnd);
+            match crate::files::pick_many(hwnd, "Send files to your device") {
+                Some(paths) => json!(link.send_files(&paths)),
+                None => json!(false),
+            }
+        }
+        // files dropped on the window: WebView2 gives the page the paths it dropped
+        "link-send-paths" => {
+            let paths: Vec<String> = args.first().and_then(Value::as_array).map(|a| a.iter().filter_map(|p| p.as_str().map(str::to_string)).collect()).unwrap_or_default();
+            json!(link.send_files(&paths))
+        }
+        /* A file let go on the window. A dropped file in a web page has no path to give -- that
+         * is the browser, and it is the right way round -- so the bytes come across and the app
+         * writes them into its own folder before putting them on the wire. The page names the
+         * file; the app decides what that name may be and where it may land.
+         */
+        "link-send-blob" => {
+            let name = safe_file_name(arg0.as_str().unwrap_or("file"));
+            let data = nova_sign::base64_node(args.get(1).and_then(Value::as_str).unwrap_or(""));
+            if data.is_empty() || data.len() > 64 * 1024 * 1024 {
+                return Some(json!(false));
+            }
+            let dir = a.borrow().core.store.file("").join("link-out");
+            let _ = std::fs::create_dir_all(&dir);
+            let path = dir.join(&name);
+            match std::fs::write(&path, &data) {
+                Ok(()) => json!(link.send_files(&[path.to_string_lossy().to_string()])),
+                Err(_) => json!(false),
+            }
+        }
+        "link-open" => {
+            if active(a) {
+                crate::prefs::open_kind(Kind::Link, None);
+            }
+            Value::Null
+        }
+        "link-reveal" => {
+            if let Some(p) = arg0.as_str() {
+                crate::files::reveal(p);
+            }
+            Value::Null
+        }
+        "link-window" => {
+            match arg0.as_str() {
+                Some("close") => crate::prefs::close_kind(Kind::Link),
+                Some("minimize") => crate::prefs::minimize_kind(Kind::Link),
+                _ => {}
+            }
+            Value::Null
+        }
+        _ => return None,
+    };
+    Some(v)
+}
+
+/// The state changed: the window shows it too.
+pub fn to_window(a: &Rc<RefCell<App>>, state: Value) {
+    crate::prefs::send_kind(a, Kind::Link, "link", state);
+}
+
+/// The page names a dropped file; this side decides what that name is allowed to be. No folders,
+/// no walking up out of the app's own outbox, nothing a shell would read as something else.
+fn safe_file_name(raw: &str) -> String {
+    let base = raw.rsplit(['/', '\\']).next().unwrap_or("file");
+    let s: String = base.chars().filter(|c| !matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*' | '\0')).take(120).collect();
+    let s = s.trim().trim_matches('.').trim().to_string();
+    if s.is_empty() {
+        "file".into()
+    } else {
+        s
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_dropped_name_cannot_choose_where_it_lands() {
+        assert_eq!(super::safe_file_name("../../evil.exe"), "evil.exe");
+        assert_eq!(super::safe_file_name("C:\\Windows\\x.dll"), "x.dll");
+        assert_eq!(super::safe_file_name(" .. "), "file");
+    }
+}
+
+/// The clipboard changed on this PC: it goes to the linked device, if that is switched on.
+pub fn clipboard_changed(a: &Rc<RefCell<App>>, text: &str) {
+    let link = a.borrow().link.clone();
+    let text = text.to_string();
+    std::thread::spawn(move || link.clipboard_changed(&text));
+}

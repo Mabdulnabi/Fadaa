@@ -1,0 +1,11 @@
+{
+  "manifest": {
+    "id": "fadaa-link",
+    "name": "Fadaa Link",
+    "kind": "link",
+    "version": "1.0.0",
+    "description": "Your phones and tablets and this PC, on the same Wi-Fi: what you copy and your files, both ways",
+    "settings": []
+  },
+  "sig": "gSz1eI0PrZblssOKhXV90s7iQseDDKalY3zP63nqS5fxSG5HXqlwLKCU5FOC7DP6PEcr2GBCyiSm2m/wjgt2AQ=="
+}

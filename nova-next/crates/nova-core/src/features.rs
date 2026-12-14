@@ -71,6 +71,12 @@ pub fn defaults() -> Map<String, Value> {
         // over it. Pointing is faster, and that is exactly the complaint -- it opens while reaching
         // for something behind it. A click is never an accident.
         ("clickOpen", json!(false)),
+        // فضاء Link (Settings › Link): what the linked device is allowed to move. Each one is a
+        // door, and a door that is shut is shut on both sides -- a file that arrives while
+        // "Files from your devices" is off is read off the wire and dropped, never written.
+        ("linkClipboard", json!(true)),
+        ("linkImages", json!(true)),
+        ("linkFiles", json!(true)),
         // performance (the battery saver turns all three on while the battery is low)
         ("noBlur", json!(false)), // solid island, no screen capture at all
         ("noAnimations", json!(false)),

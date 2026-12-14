@@ -33,8 +33,12 @@ const TASKS_BUNDLE: &str = include_str!("../../../plugins/tasks.nvp");
 /// still known. Built in like the others; removable like the others.
 pub const RESEARCH_ID: &str = "research-memory";
 const RESEARCH_BUNDLE: &str = include_str!("../../../plugins/research-memory.nvp");
+/// فضاء Link: text and files between the devices on one local network. Built in like the others,
+/// and removable like the others -- with it goes the window, the island tab and every socket.
+pub const LINK_ID: &str = "fadaa-link";
+const LINK_BUNDLE: &str = include_str!("../../../plugins/fadaa-link.nvp");
 /// The plugins that come with the app: installed and on unless the user removed them.
-const BUILTINS: &[(&str, &str)] = &[(RADIO_ID, RADIO_BUNDLE), (TASKS_ID, TASKS_BUNDLE), (RESEARCH_ID, RESEARCH_BUNDLE)];
+const BUILTINS: &[(&str, &str)] = &[(RADIO_ID, RADIO_BUNDLE), (TASKS_ID, TASKS_BUNDLE), (RESEARCH_ID, RESEARCH_BUNDLE), (LINK_ID, LINK_BUNDLE)];
 
 fn builtin_bundle(id: &str) -> Option<&'static str> {
     BUILTINS.iter().find(|(i, _)| *i == id).map(|(_, b)| *b)
@@ -165,6 +169,8 @@ pub fn check_bundle(bundle: &Value) -> Option<Value> {
         Some("tasks") => Map::new(),
         // Research Memory: the island keeps the decision log; the plugin only turns it on
         Some("research-log") => Map::new(),
+        // فضاء Link: the plugin only switches it on; the devices and their keys are the app's
+        Some("link") => Map::new(),
         _ => return None,
     };
     let mut out = json!({ "id": m["id"], "kind": m["kind"], "version": m["version"], "name": text(&m["name"], 40), "description": text(&m["description"], 160), "settings": check_settings(&m["settings"]) });
@@ -584,6 +590,20 @@ mod radio_tests {
         let mut other = b.clone();
         other["manifest"]["kind"] = json!("script");
         assert!(check_bundle(&other).is_none());
+    }
+
+    #[test]
+    fn builtin_link_checks_out() {
+        let b: Value = serde_json::from_str(LINK_BUNDLE).unwrap();
+        let m = check_bundle(&b).expect("signed and valid");
+        assert_eq!(m["id"], LINK_ID);
+        assert_eq!(m["kind"], "link");
+        // the plugin carries nothing but the switch: no addresses, no keys, no devices
+        assert_eq!(m["settings"], json!([]));
+        assert!(m.get("stations").is_none());
+        let mut bad = b.clone();
+        bad["manifest"]["id"] = json!("fadaa-link-evil");
+        assert!(check_bundle(&bad).is_none());
     }
 
     #[test]
