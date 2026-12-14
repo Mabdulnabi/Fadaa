@@ -159,6 +159,12 @@ export const bridge = {
     set: (ns, key, value) => call('store.set', null, ns, key, value),
   },
 
+  /* The island tells everyone when a plugin is installed, removed or switched -- the tabs a
+     plugin brings have to come and go with it the moment it happens, not the next time the
+     panel is looked away from. */
+  onPlugins: (fn) => on('onPlugins', fn, true),
+  // the Radio window, where a station or a reciter's surah is chosen
+  radioOpen: () => api?.radioOpen?.(),
   // ---- plugins: what is installed, and switching one off without leaving the island ----
   plugins: () => call('plugins', []),
   /* Everything installed, switched on or not -- active() only reports the ones that are on, and

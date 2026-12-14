@@ -48,6 +48,23 @@
   const hasSurah = (st, n) => !!n && !!st?.surahs?.list?.includes(n);
   const url = () => (surah ? `${station.surahs.server}${String(surah).padStart(3, '0')}.mp3` : station.url);
 
+  /* A handle for the Horizon panel, which lives in this same page. It has to press these same
+   * buttons rather than open a second stream -- two <audio> on one station is two streams, and
+   * the one the stop button does not reach is the one that keeps playing. The classic card is
+   * untouched; this only lets something else reach it. */
+  function snapshot() {
+    return {
+      on: want,
+      live,
+      surah,
+      surahName: surah ? surahName(surah) : '',
+      playing: station ? playingText() : '',
+      station: station ? { id: station.id, name: station.name, group: station.group } : null,
+      stations: (plugin?.stations || []).map((st) => ({ id: st.id, name: st.name, group: st.group })),
+      volume: audio.volume,
+    };
+  }
+
   function sync() {
     state.radio = { on: want, name: station?.name || '' };
     card.classList.toggle('playing', want);
@@ -56,6 +73,7 @@
     prBtn.classList.toggle('on', want);
     island.classList.toggle('radio-on', want);
     bridge.radioNow({ station: station?.id || null, surah, playing: want, live: want && live });
+    window.dispatchEvent(new CustomEvent('island:radio', { detail: snapshot() }));
     render();
   }
 
@@ -226,6 +244,22 @@
     if (!want) status(surah ? surahName(surah) : 'اضغط للتشغيل');
     sync();
   }
+  window.islandRadio = {
+    get: snapshot,
+    toggle: () => (want ? stop() : play()),
+    pick: (id) => choose(id, savedSurah(id)),
+    setVolume: (v) => {
+      const x = Math.min(1, Math.max(0, v));
+      audio.volume = x;
+      vol.set(x);
+      showVol(x);
+      if (plugin) {
+        plugin.values.volume = Math.round(x * 100);
+        bridge.pluginSet(plugin.id, 'volume', plugin.values.volume);
+      }
+    },
+  };
+
   bridge.onPlugins(apply);
   bridge.plugins().then(apply);
 })();

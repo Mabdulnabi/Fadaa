@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Bell, Clipboard, Cpu, Droplets, FileStack, ListTodo, Moon, Music,
   NotebookPen, SlidersHorizontal, Timer, Sun, Cloud, CloudRain, CloudSnow, CloudFog, CloudLightning,
-  Package, FlaskConical,
+  Package, FlaskConical, Radio as RadioIcon,
 } from 'lucide-react';
 import bridge from './lib/nova';
 import Shell from './ui/Shell';
@@ -11,6 +11,7 @@ import Focus from './pages/Focus';
 import ControlCenter from './pages/ControlCenter';
 import Mixer from './pages/Mixer';
 import Plugins from './pages/Plugins';
+import Radio from './pages/Radio';
 import Research from './pages/Research';
 import Note from './pages/Note';
 import Notifications from './pages/Notifications';
@@ -30,7 +31,6 @@ import Water from './pages/Water';
 const PAGES = [
   { key: 'media', label: 'Now Playing', icon: Music, page: NowPlaying },
   { key: 'control', label: 'Control Center', icon: SlidersHorizontal, page: ControlCenter },
-  { key: 'tasks', label: 'Tasks', icon: ListTodo, page: Tasks },
   { key: 'note', label: 'Mini Note', icon: NotebookPen, page: Note },
   { key: 'shelf', label: 'File Shelf', icon: FileStack, page: Shelf },
   { key: 'timer', label: 'Focus', icon: Timer, page: Focus },
@@ -46,6 +46,11 @@ const PAGES = [
 /* A plugin's own page, which is only there while its plugin is. The tab appearing and
    disappearing is the point: a tab for something that has been removed is a dead end. */
 const PLUGIN_PAGES = [
+  // Tasks sits where it always has, straight after Control Center -- but it is a plugin, so its
+  // tab comes and goes with it. A tab left behind by a removed plugin is a page that answers
+  // nothing, and worse, it says the plugin is still there.
+  { id: 'tasks', after: 'control', tab: { key: 'tasks', label: 'Tasks', icon: ListTodo, page: Tasks } },
+  { id: 'quran-radio', after: 'prayer', tab: { key: 'radio', label: 'Quran Radio', icon: RadioIcon, page: Radio } },
   { id: 'research-memory', after: 'plugins', tab: { key: 'research', label: 'Research Memory', icon: FlaskConical, page: Research } },
 ];
 
@@ -97,7 +102,8 @@ export default function App() {
     read();
     const on = () => document.visibilityState === 'visible' && read();
     document.addEventListener('visibilitychange', on);
-    return () => document.removeEventListener('visibilitychange', on);
+    const off = bridge.onPlugins(() => read());
+    return () => { document.removeEventListener('visibilitychange', on); off?.(); };
   }, []);
 
   const tabs = useMemo(() => {
