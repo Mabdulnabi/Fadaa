@@ -367,6 +367,12 @@ pub fn handle(app: &Rc<RefCell<App>>, msg: Msg, src: Src) {
             crate::capture_now(app);
             Value::Null
         }
+        // Settings > General > "Bring the island back": the same thing Ctrl+Alt+I and the tray's
+        // "Reset position" do, in the one place a person goes looking for a setting.
+        "island-back" => {
+            app.borrow_mut().core.reset_position();
+            Value::Null
+        }
         "island-rect" => {
             let r = Rect { x: arg0["x"].as_f64().unwrap_or(0.0), y: arg0["y"].as_f64().unwrap_or(0.0), width: arg0["width"].as_f64().unwrap_or(0.0), height: arg0["height"].as_f64().unwrap_or(0.0) };
             let old = app.borrow().core.island_rect;

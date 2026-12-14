@@ -55,6 +55,17 @@ impl Window {
     }
 
     /// Moves the window (DIPs); its pixel size follows the scale of the display it lands on.
+    /// Forget where we think the window is, so the next set_pos really moves it.
+    ///
+    /// set_pos skips the call when the position has not changed, which is right for the ticks
+    /// that re-lay the island out constantly and wrong exactly once: coming back from the
+    /// taskbar, where the window was moved and then hidden, and the cache can disagree with the
+    /// window. A reset that computes the same number the cache already holds would do nothing at
+    /// all -- which is what "I dragged it to the taskbar and cannot get it back" looks like.
+    pub fn forget_pos(&self) {
+        self.pos.set((f64::NAN, f64::NAN));
+    }
+
     pub fn set_pos(&self, x: f64, y: f64) {
         if self.pos.get() == (x, y) {
             return;

@@ -68,6 +68,11 @@
               </div>
             </div>
             <label class="row"><div class="txt"><b>Taskbar view</b><small>While it's a line, the closed island shows on the taskbar</small></div><input type="checkbox" class="sw" data-feature="taskbarView"></label>
+            <!-- The island can be dragged onto the taskbar, and once it is there it is not on
+                 screen to be dragged back: a door that only opens one way. Ctrl+Alt+I has always
+                 brought it back and the tray menu has always had it, but neither is somewhere a
+                 person looks, so it is written here too, where the setting that does it lives. -->
+            <div class="row"><div class="txt"><b>Bring the island back</b><small>If you dropped it on the taskbar. Ctrl+Alt+I does the same.</small></div><button class="btn" id="island-back">Bring it back</button></div>
             <label class="row"><div class="txt"><b>One-click mode</b><small>The island opens when you click it, not when you point at it</small></div><input type="checkbox" class="sw" data-feature="clickOpen"></label>
             <label class="row"><b>Hide in full screen</b><input type="checkbox" class="sw" data-feature="hideFullscreen"></label>
             <label class="row" id="update-row"><b>Auto-update</b><input type="checkbox" class="sw" data-feature="autoUpdate"></label>

@@ -77,7 +77,27 @@
     if (b) b.textContent = document.documentElement.lang === 'ar' ? '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a' : 'Settings';
   }
 
+  /* Settings > General > "Bring the island back". The island can be dragged onto the taskbar
+     and is then not on screen to be dragged off it; this is the way back that is written down
+     somewhere a person actually looks. */
+  function back() {
+    const b = document.querySelector('#island-back');
+    if (!b || b.dataset.wired) return;
+    b.dataset.wired = '1';
+    b.addEventListener('click', () => {
+      (window.prefs || window.api || {}).islandBack?.();
+      const was = b.textContent;
+      b.textContent = document.documentElement.lang === 'ar' ? 'رجعت' : 'Done';
+      b.disabled = true;
+      setTimeout(() => {
+        b.textContent = was;
+        b.disabled = false;
+      }, 1400);
+    });
+  }
+
   function paint() {
+    back();
     title();
     for (const row of document.querySelectorAll('.row:not(.col):not(.folder)')) {
       if (row.querySelector('.r-ico')) continue;

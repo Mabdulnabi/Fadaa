@@ -321,8 +321,14 @@ impl Core {
             self.prefs.insert(k.into(), json!(false));
         }
         self.anchor = Some(Self::default_anchor());
+        self.win.forget_pos();
         self.layout();
         self.save_position();
+        // ...and show it again. Clearing onTaskbar is not enough on its own: the window was
+        // hidden *because* of that flag (update_visibility), and nothing else re-reads it, so
+        // "Reset position" used to put the island back in the right place and leave it invisible
+        // -- which looks exactly like an island you cannot get back.
+        self.update_visibility();
     }
 
     // Switch between the horizontal island and a vertical one docked to the nearest side.
@@ -532,6 +538,8 @@ impl Core {
             self.prefs.insert("onTaskbar".into(), json!(false));
             self.prefs.insert("docked".into(), json!(true));
             self.anchor = Some(Self::default_anchor());
+            // the window was moved and then hidden; the cache can disagree with it (island.rs)
+            self.win.forget_pos();
             self.layout();
             self.save_position();
             self.update_visibility();
