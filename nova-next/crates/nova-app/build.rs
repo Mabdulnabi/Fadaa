@@ -27,11 +27,11 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "AmerTech"
+      VALUE "CompanyName", "Fadaa"
       VALUE "FileDescription", "Fadaa"
       VALUE "FileVersion", "{v}"
       VALUE "InternalName", "Fadaa"
-      VALUE "LegalCopyright", "Copyright (C) 2026 AmerTech. GPL v3."
+      VALUE "LegalCopyright", "Copyright (C) 2026 AmerTech and the Fadaa contributors. GPL v3."
       VALUE "OriginalFilename", "Fadaa.exe"
       VALUE "ProductName", "Fadaa"
       VALUE "ProductVersion", "{v}"

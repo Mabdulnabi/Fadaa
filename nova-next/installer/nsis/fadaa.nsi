@@ -18,12 +18,14 @@ SetCompressor /SOLID lzma
 !include "WordFunc.nsh"
 !include "LogicLib.nsh"
 
-!define APP "Nova Island"
-!define PUBLISHER "AmerTech"
-; electron-builder's UUID v5 of the appId com.dynamicnova.app: keeps one entry in Installed apps
-!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\a9c08701-fc32-5535-8c18-9dda7436a24c"
+!define APP "Fadaa"
+!define PUBLISHER "Fadaa"
+; Fadaa's own entry in Installed apps. NOT the one upstream uses: Fadaa is a different app that a
+; person may well have beside Nova, and sharing the key would make installing one uninstall the other.
+!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\7c1f3a52-9d84-4b16-ae30-5f2c8b61d4a9"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
-!define RUN_VALUE "electron.app.Nova Island"
+; the same name nova-app/src/startup.rs writes, so Settings and the installer mean one entry
+!define RUN_VALUE "Fadaa"
 !define WEBVIEW2 "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 !define ROOT "..\..\.."
 
@@ -207,7 +209,7 @@ Section "Install"
     Delete "$0\uninstallerIcon.ico"
   ${EndIf}
   ; 1.7's update downloads (the last one is often ~110 MB)
-  RMDir /r "$LOCALAPPDATA\nova-island-updater\pending"
+  RMDir /r "$LOCALAPPDATA\fadaa-updater\pending"
 
   ; (1.8.7) a write that fails is tried again, then said: never the old version left in place
   ; quietly as if updated
@@ -220,7 +222,7 @@ Section "Install"
   ${EndIf}
   ${If} ${Errors}
     SetErrorLevel 2
-    MessageBox MB_ICONSTOP "Nova Island is still running and couldn't be replaced. Close it and run the installer again." /SD IDOK
+    MessageBox MB_ICONSTOP "${APP} is still running and couldn't be replaced. Close it and run the installer again." /SD IDOK
     Abort
   ${EndIf}
   WriteUninstaller "$INSTDIR\Uninstall ${APP}.exe"
@@ -230,7 +232,7 @@ Section "Install"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "${PUBLISHER}"
   WriteRegStr HKCU "${UNINST_KEY}" "Comments" "A living island for your Windows desktop"
-  WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "https://github.com/NOVA-TECH-KIT/nova-island"
+  WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "https://github.com/Mabdulnabi/Fadaa"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\${APP}.exe,0"
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Uninstall ${APP}.exe"'
@@ -278,7 +280,7 @@ Section "Uninstall"
   DeleteRegValue HKCU "${RUN_KEY}" "${RUN_VALUE}"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${RUN_VALUE}"
   DeleteRegKey HKCU "${UNINST_KEY}"
-  ; WebView2's cache; the settings in %APPDATA%\dynamic-nova stay, like 1.7
+  ; WebView2's cache; the settings in %APPDATA%\fadaa stay
   RMDir /r "$LOCALAPPDATA\${APP}\EBWebView"
   RMDir "$LOCALAPPDATA\${APP}"
 SectionEnd

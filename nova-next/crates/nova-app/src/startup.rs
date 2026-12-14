@@ -20,7 +20,7 @@ const OLD_NAME: &str = "electron.app.Nova Island";
 /// False when another copy is already running (it keeps the island; this one quits).
 pub fn first_instance(tag: &str) -> bool {
     unsafe {
-        let _ = CreateMutexW(None, false, &HSTRING::from(format!("Local\\com.dynamicnova.app.{tag}")));
+        let _ = CreateMutexW(None, false, &HSTRING::from(format!("Local\\app.fadaa.{tag}")));
         GetLastError() != ERROR_ALREADY_EXISTS
     }
 }

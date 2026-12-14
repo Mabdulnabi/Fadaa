@@ -100,8 +100,9 @@ pub fn notify_general(app: &Rc<RefCell<App>>) {
 /// Settings > Support: the page names a link, the app holds the addresses.
 fn support_link(key: &str) -> Option<&'static str> {
     Some(match key {
-        "kofi" => "https://ko-fi.com/binamer",
-        "instapay" => "https://ipn.eg/S/binamerbm/instapay/38txJO",
+        // The two money links used to be upstream's author's, which is the one thing a fork must
+        // not ship: a donation made from an app called Fadaa would have gone to someone else. They
+        // stay out until this project has its own, and the Support page hides their rows meanwhile.
         "github" => "https://github.com/Mabdulnabi/Fadaa",
         "startupapps" => "ms-settings:startupapps",
         _ => return None,
