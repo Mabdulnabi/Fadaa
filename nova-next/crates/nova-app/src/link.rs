@@ -17,13 +17,10 @@ pub fn active(a: &Rc<RefCell<App>>) -> bool {
     list.as_array().is_some_and(|l| l.iter().any(|p| p["kind"] == "link"))
 }
 
-/// The plugin list changed: the sockets follow the plugin, and the window goes when it does.
+/// The plugin list changed: the sockets follow the plugin, and Settings hides its page when it
+/// goes (prefs/fadaa-link.js watches the plugin list for exactly that).
 pub fn plugins_changed(a: &Rc<RefCell<App>>) {
-    let on = active(a);
-    a.borrow().link.set_active(on);
-    if !on {
-        crate::prefs::close_kind(Kind::Link);
-    }
+    a.borrow().link.set_active(active(a));
 }
 
 /// Everything the window needs when it opens, on top of the live state.
@@ -83,7 +80,7 @@ pub fn channel(a: &Rc<RefCell<App>>, channel: &str, args: &[Value]) -> Option<Va
         "link-send-text" => json!(arg0.as_str().is_some_and(|t| link.send_text(t))),
         // "Send files": the app's own picker, so the page never names a path it was not given
         "link-send-files" => {
-            let hwnd = a.borrow().link_win.as_ref().map(|p| p.hwnd);
+            let hwnd = a.borrow().prefs.as_ref().map(|p| p.hwnd);
             match crate::files::pick_many(hwnd, "Send files to your device") {
                 Some(paths) => json!(link.send_files(&paths)),
                 None => json!(false),
@@ -143,13 +140,22 @@ pub fn channel(a: &Rc<RefCell<App>>, channel: &str, args: &[Value]) -> Option<Va
             json!(a.borrow().receive.offer_text(&nova_sys::clip::read_text()))
         }
         "receive-offer-files" => {
-            let hwnd = a.borrow().link_win.as_ref().map(|p| p.hwnd);
+            let hwnd = a.borrow().prefs.as_ref().map(|p| p.hwnd);
             match crate::files::pick_many(hwnd, "Send files to your phone") {
                 Some(paths) => json!(a.borrow().receive.offer_files(&paths)),
                 None => json!(false),
             }
         }
         "receive-offer-text" => json!(a.borrow().receive.offer_text(arg0.as_str().unwrap_or(""))),
+        /* Downloads, or the File Shelf. The two tabs used to decide this between them, which
+         * made it a thing about which tab you happened to open rather than a thing about where
+         * you want the file -- and the shelf is the better answer often enough to be worth
+         * asking. It changes nothing about the open port: only where the next file is written. */
+        "receive-into" => {
+            let into = if arg0.as_str() == Some("shelf") { nova_services::receive::Into::Shelf } else { nova_services::receive::Into::Folder };
+            a.borrow().receive.set_into(into);
+            Value::Null
+        }
         "receive-unoffer" => {
             a.borrow().receive.unoffer(arg0.as_str().unwrap_or(""));
             Value::Null
@@ -191,9 +197,13 @@ pub fn channel(a: &Rc<RefCell<App>>, channel: &str, args: &[Value]) -> Option<Va
             doc = json!({ "v": 1, "items": items });
             json!(crate::store::set(&app.core.store, "notes", "mini", &doc))
         }
+        /* فضاء Link had a window of its own and does not any more: three switches sat in
+         * Settings while the devices, the pairing code and what had arrived sat somewhere else,
+         * so Settings' one button did nothing but send the person out of Settings. It is all one
+         * page now, and this opens it. */
         "link-open" => {
             if active(a) {
-                crate::prefs::open_kind(Kind::Link, None);
+                crate::prefs::open_kind(Kind::Settings, Some("link".into()));
             }
             Value::Null
         }
@@ -203,22 +213,14 @@ pub fn channel(a: &Rc<RefCell<App>>, channel: &str, args: &[Value]) -> Option<Va
             }
             Value::Null
         }
-        "link-window" => {
-            match arg0.as_str() {
-                Some("close") => crate::prefs::close_kind(Kind::Link),
-                Some("minimize") => crate::prefs::minimize_kind(Kind::Link),
-                _ => {}
-            }
-            Value::Null
-        }
         _ => return None,
     };
     Some(v)
 }
 
-/// The state changed: the window shows it too.
+/// The state changed: Settings' Link page shows it too.
 pub fn to_window(a: &Rc<RefCell<App>>, state: Value) {
-    crate::prefs::send_kind(a, Kind::Link, "link", state);
+    crate::prefs::send_kind(a, Kind::Settings, "link", state);
 }
 
 /// The page names a dropped file; this side decides what that name is allowed to be. No folders,

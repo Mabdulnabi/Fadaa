@@ -34,7 +34,6 @@ pub enum Src {
     Radio = 3,
     Tasks = 4,
     Research = 5,
-    Link = 6,
 }
 
 const SRC_SLOTS: u64 = 8;
@@ -70,7 +69,6 @@ pub fn answer(app: &Rc<RefCell<App>>, id: u64, v: Value) {
         3 => crate::prefs::page(app, crate::prefs::Kind::Radio),
         4 => crate::prefs::page(app, crate::prefs::Kind::Tasks),
         5 => crate::prefs::page(app, crate::prefs::Kind::Research),
-        6 => crate::prefs::page(app, crate::prefs::Kind::Link),
         _ => None,
     };
     if let Some(p) = page {
@@ -257,14 +255,6 @@ pub fn handle(app: &Rc<RefCell<App>>, msg: Msg, src: Src) {
     if src == Src::Radio {
         if let (Some(v), Some(id)) = (crate::radio::channel(app, &channel, &args), id) {
             answer(app, id, v);
-        }
-        return;
-    }
-if src == Src::Link {
-        if let Some(v) = crate::link::channel(app, &channel, &args) {
-            if let Some(id) = id {
-                answer(app, id, v);
-            }
         }
         return;
     }

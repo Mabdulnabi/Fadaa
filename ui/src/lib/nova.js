@@ -211,6 +211,9 @@ export const bridge = {
     offerClip: () => call('receiveOfferClip', false),
     offerFiles: () => call('receiveOfferFiles', false),
     unoffer: (id) => call('receiveUnoffer', null, id),
+    /* Downloads or the File Shelf, while the window is open: only where the next file is
+       written, so the token, the QR and the clock are untouched. */
+    into: (v) => call('receiveInto', null, v),
   },
   onReceive: (fn) => on('onReceive', fn, true),
   copyText: (t) => api?.copyText?.(t),

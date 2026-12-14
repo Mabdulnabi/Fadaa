@@ -49,6 +49,49 @@ const BY_EXT = [
 ];
 const iconFor = (name) => (BY_EXT.find(([re]) => re.test(name || '')) || [, File])[1];
 
+/* One thing, with the verbs for that thing under it. Both directions use this: what arrived is
+   a thing to open, and what is waiting for the phone is a thing to take back -- the same shape,
+   because they are the same kind of object and only the verbs differ. */
+function Tile({ it, out, onForget }) {
+  const gone = !out && it.kind === 'file' && it.here === false;
+  const Ico = gone ? FileX2 : it.kind === 'file' ? iconFor(it.name) : Quote;
+  return (
+    <div className={`flex flex-col items-center gap-1 rounded-ctl p-2 ${out ? 'bg-on/10' : 'bg-s1'} ${gone ? 'opacity-50' : ''}`}>
+      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-ctl ${out ? 'bg-on/20 text-on' : 'bg-s2 text-ink-2'}`}>
+        <Ico size={15} strokeWidth={1.9} />
+      </span>
+      <b dir="auto" className="w-full break-words text-center text-[10px] font-semibold leading-tight text-ink line-clamp-2">
+        {(it.name || '').split('\n')[0]}
+      </b>
+      <small dir={gone ? 'auto' : 'ltr'} className="text-[9px] text-ink-3">
+        {gone ? 'Not there any more' : it.kind === 'file' ? bytes(it.bytes || 0) : out ? 'Text' : clock(it.at)}
+      </small>
+      <div className="flex w-full justify-center gap-0.5 border-t border-white/5 pt-1">
+        {out ? (
+          <Tap title="Take it back" danger onClick={onForget}><X size={11} strokeWidth={2.2} /></Tap>
+        ) : (
+          <>
+            {it.kind === 'file' ? (
+              gone ? null : (
+                <>
+                  <Tap title="Open" onClick={() => bridge.receive.open(it.path)}><ExternalLink size={11} strokeWidth={2.2} /></Tap>
+                  <Tap title="Folder" onClick={() => bridge.receive.reveal(it.path)}><FolderOpen size={11} strokeWidth={2.2} /></Tap>
+                </>
+              )
+            ) : (
+              <>
+                <Tap title="Copy" onClick={() => bridge.copyText(it.text || it.name || '')}><Clipboard size={11} strokeWidth={2.2} /></Tap>
+                <Tap title="Note" onClick={() => bridge.receive.toNote(it.text || it.name || '')}><NotebookPen size={11} strokeWidth={2.2} /></Tap>
+              </>
+            )}
+            <Tap title="Remove" danger onClick={onForget}><X size={11} strokeWidth={2.2} /></Tap>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function Link() {
   const [s, setS] = useState({});
   /* "Receive from Phone" takes the whole tab while it is open, because what it shows is a code
@@ -63,9 +106,15 @@ export default function Link() {
     () => Promise.resolve(bridge.receive.inbox()).then((r) => setGot(Array.isArray(r?.items) ? r.items : [])),
     [],
   );
+  const [out, setOut] = useState([]);
   useEffect(() => {
     readInbox();
-    const off = bridge.onReceive(() => readInbox());
+    const pull = (v) => setOut(Array.isArray(v?.out) ? v.out : []);
+    Promise.resolve(bridge.receive.state()).then(pull);
+    const off = bridge.onReceive((v) => {
+      pull(v);
+      readInbox();
+    });
     return () => off?.();
   }, [readInbox]);
 
@@ -151,10 +200,11 @@ export default function Link() {
         </button>
       </div>
 
-      {/* What arrived, as a set of things to pick from rather than a column to read. The window
-          has the same grid; this is the short version of it, for the glance the island is for. */}
+      {/* Both directions, as one set of tiles. What is waiting for the phone sits above what
+          arrived, because it is the thing still in flight -- and it is the half that used to be
+          invisible: a file put on the page looked exactly like nothing happening. */}
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-        {got.length === 0 ? (
+        {out.length === 0 && got.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 px-5 text-center">
             <p className="text-[12px] text-ink-2">Nothing has arrived yet</p>
             <button
@@ -166,41 +216,32 @@ export default function Link() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-1.5">
-            {got.map((it) => {
-              const gone = it.kind === 'file' && it.here === false;
-              const Ico = gone ? FileX2 : it.kind === 'file' ? iconFor(it.name) : Quote;
-              return (
-                <div key={it.id} className={`flex flex-col items-center gap-1 rounded-ctl bg-s1 p-2 ${gone ? 'opacity-50' : ''}`}>
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-ctl bg-s2 text-ink-2">
-                    <Ico size={15} strokeWidth={1.9} />
-                  </span>
-                  <b dir="auto" className="w-full break-words text-center text-[10px] font-semibold leading-tight text-ink line-clamp-2">
-                    {(it.name || '').split('\n')[0]}
-                  </b>
-                  <small dir={gone ? 'auto' : 'ltr'} className="text-[9px] text-ink-3">
-                    {gone ? 'Not there any more' : it.kind === 'file' ? bytes(it.bytes || 0) : clock(it.at)}
-                  </small>
-                  <div className="flex w-full justify-center gap-0.5 border-t border-white/5 pt-1">
-                    {it.kind === 'file' ? (
-                      gone ? null : (
-                        <>
-                          <Tap title="Open" onClick={() => bridge.receive.open(it.path)}><ExternalLink size={11} strokeWidth={2.2} /></Tap>
-                          <Tap title="Folder" onClick={() => bridge.receive.reveal(it.path)}><FolderOpen size={11} strokeWidth={2.2} /></Tap>
-                        </>
-                      )
-                    ) : (
-                      <>
-                        <Tap title="Copy" onClick={() => bridge.copyText(it.text || it.name || '')}><Clipboard size={11} strokeWidth={2.2} /></Tap>
-                        <Tap title="Note" onClick={() => bridge.receive.toNote(it.text || it.name || '')}><NotebookPen size={11} strokeWidth={2.2} /></Tap>
-                      </>
-                    )}
-                    <Tap title="Remove" danger onClick={() => bridge.receive.forget(it.id).then(readInbox)}><X size={11} strokeWidth={2.2} /></Tap>
-                  </div>
+          <>
+            {out.length > 0 && (
+              <>
+                <p className="mb-1 px-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-ink-3">
+                  Waiting for your phone
+                </p>
+                <div className="mb-2 grid grid-cols-3 gap-1.5">
+                  {out.map((it) => (
+                    <Tile key={it.id} it={it} out onForget={() => bridge.receive.unoffer(it.id)} />
+                  ))}
                 </div>
-              );
-            })}
-          </div>
+              </>
+            )}
+            {got.length > 0 && (
+              <>
+                {out.length > 0 && (
+                  <p className="mb-1 px-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-ink-3">What arrived</p>
+                )}
+                <div className="grid grid-cols-3 gap-1.5">
+                  {got.map((it) => (
+                    <Tile key={it.id} it={it} onForget={() => bridge.receive.forget(it.id).then(readInbox)} />
+                  ))}
+                </div>
+              </>
+            )}
+          </>
         )}
       </div>
 

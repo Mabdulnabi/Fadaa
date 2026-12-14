@@ -71,7 +71,6 @@ pub enum Bridge {
     Radio,
     Tasks,
     Research,
-    Link,
 }
 
 impl Bridge {
@@ -83,7 +82,6 @@ impl Bridge {
             Bridge::Radio => nova_assets::PRELOAD_RADIO,
             Bridge::Tasks => nova_assets::PRELOAD_TASKS,
             Bridge::Research => nova_assets::PRELOAD_RESEARCH,
-            Bridge::Link => nova_assets::PRELOAD_LINK,
         }
     }
 

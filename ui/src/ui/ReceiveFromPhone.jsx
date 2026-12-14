@@ -57,6 +57,8 @@ export default function ReceiveFromPhone({ into, onBack }) {
   const [copied, setCopied] = useState(false);
   // which of the open addresses the field is showing
   const [pick, setPick] = useState(0);
+  // Downloads or the File Shelf; the tab that opened this only sets where it starts
+  const [where, setWhere] = useState(into);
 
   useEffect(() => {
     const read = () => Promise.resolve(bridge.receive.state()).then((v) => setS(v || {}));
@@ -188,6 +190,29 @@ export default function ReceiveFromPhone({ into, onBack }) {
           >
             {over ? 'Start again' : 'Done'}
           </button>
+        </div>
+
+        {/* Where what arrives lands. The two tabs used to settle this between them, which made
+            it a thing about which tab was open rather than a thing about where the file should
+            go. It changes nothing about the open port: only where the next file is written. */}
+        <div className="flex shrink-0 items-center gap-1 rounded-ctl bg-s1 p-0.5">
+          {[['folder', 'Downloads'], ['shelf', 'File Shelf']].map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={where === v}
+              onClick={() => {
+                setWhere(v);
+                bridge.receive.into(v);
+              }}
+              className={`h-[20px] flex-1 rounded-ctl text-[10px] font-semibold transition-colors ${
+                where === v ? 'bg-s1-hi text-white' : 'text-ink-3 hover:text-ink-2'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         {/* The way back. The QR only ever went one way -- the phone pushed, this PC received --

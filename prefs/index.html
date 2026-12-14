@@ -302,9 +302,27 @@
         <div class="group">
           <h2>Your devices</h2>
           <div class="card">
-            <div class="row"><div class="txt"><b id="link-device">No device linked yet.</b><small id="link-state">Only on your Wi-Fi, encrypted, no account</small></div><button class="btn danger" id="link-unpair" hidden>Unlink</button></div>
-            <div class="row"><div class="txt"><b>Link another device</b><small>Turn it on to link your phone: what you copy and your files go both ways.</small></div><button class="btn" id="link-pair">Link another device</button></div>
+            <div class="row"><div class="txt"><b id="link-device">No device linked yet.</b><small id="link-state">Only on your Wi-Fi, encrypted, no account</small></div><button class="btn" id="link-connect" hidden>Connect</button><button class="btn danger" id="link-unpair" hidden>Unlink</button></div>
+            <div class="row"><div class="txt"><b>Link another PC</b><small>Another PC running Fadaa, on the same network. A phone connects with the QR code instead.</small></div><button class="btn" id="link-pair">Link another PC</button></div>
+            <!-- The pairing itself: the same six digits have to be on both screens, which is the
+                 whole of the handshake a person can see. It used to need a window of its own;
+                 it does not, and a second window for one row of digits was the reason this page
+                 sent people somewhere else. -->
+            <div class="row col" id="link-pairing" hidden>
+              <div class="txt"><b id="link-looking">Looking for your PCs…</b><small id="link-waiting">Waiting for the device to say how it is…</small></div>
+              <p class="code" id="link-code"></p>
+              <div class="actions">
+                <button class="btn" id="link-confirm" hidden>Both numbers match, link them</button>
+                <button class="btn danger" id="link-cancel">Cancel</button>
+              </div>
+            </div>
           </div>
+        </div>
+        <div class="group" id="link-inbox-wrap" hidden>
+          <h2 id="link-inbox-title">What arrived</h2>
+          <div class="grid" id="link-inbox"></div>
+          <p class="hint" id="link-inbox-empty">Nothing has arrived yet</p>
+          <div class="actions"><button class="btn" id="link-inbox-clear" hidden>Clear the list</button></div>
         </div>
       </section>
       <section id="plugins" class="page">

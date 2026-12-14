@@ -128,7 +128,6 @@ pub struct App {
     /// the Tasks window (1.8.3), open only while it shows
     pub tasks_win: Option<prefs::Prefs>,
     pub research_win: Option<prefs::Prefs>,
-    pub link_win: Option<prefs::Prefs>,
     /// The island's radio: {station, surah, playing, live}, for the Radio window.
     pub radio_now: Value,
     clip_seq: Option<u64>,
@@ -885,7 +884,7 @@ fn run() -> Result<(), String> {
     }
     let app_notify = nova_services::appnotify::AppNotify::new(ctx.clone());
     let shots = nova_services::screenshot::Screenshots::new(ctx.clone(), shelf.clone());
-    let app_rc = Rc::new(RefCell::new(App { core: core::Core::new(win, send, Store::new(dir.clone()), features), glass: glass::Glass::new(), env: None, page: None, sys, sys_lines: line_rx, bus, bus_rx, shared_features, system, prayer, network, privacy, apps, shelf, downloads, news, calendar, plugins, shots, updater, app_notify, prefs: None, radio: None, tasks_win: None, research_win: None, link_win: None, tasks, link, receive, radio_now: serde_json::json!({}), clip_seq: None }));
+    let app_rc = Rc::new(RefCell::new(App { core: core::Core::new(win, send, Store::new(dir.clone()), features), glass: glass::Glass::new(), env: None, page: None, sys, sys_lines: line_rx, bus, bus_rx, shared_features, system, prayer, network, privacy, apps, shelf, downloads, news, calendar, plugins, shots, updater, app_notify, prefs: None, radio: None, tasks_win: None, research_win: None, tasks, link, receive, radio_now: serde_json::json!({}), clip_seq: None }));
     APP.with(|a| *a.borrow_mut() = Some(app_rc.clone()));
 
     // HardwareMediaKeyHandling off, like nova.js: the island's own audio (Quran Radio, the adhan)

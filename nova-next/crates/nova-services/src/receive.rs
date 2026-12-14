@@ -240,6 +240,20 @@ impl Receive {
         true
     }
 
+    /// Where what arrives lands, changed while the window is open.
+    ///
+    /// It is only where a file is written, so nothing about the open port depends on it: the
+    /// token, the QR and the clock all stay as they are. A phone that scanned a minute ago is
+    /// still talking to the same session -- the next file simply lands somewhere else.
+    pub fn set_into(&self, into: Into) {
+        let mut live = self.live.lock().unwrap();
+        if let Some(s) = live.as_mut() {
+            s.into = into;
+        }
+        drop(live);
+        self.changed();
+    }
+
     /// Take one back off the page. The phone cannot see it after this.
     pub fn unoffer(&self, id: &str) {
         let mut live = self.live.lock().unwrap();
