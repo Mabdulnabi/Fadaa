@@ -7,8 +7,13 @@
 //!
 //! The rules that make that safe are few and strict:
 //!
-//!   * the server binds to ONE address: a private or link-local IPv4 of this machine. Never
-//!     0.0.0.0, never a routable address. A phone on this Wi-Fi can reach it; nothing else can;
+//!   * the server binds only to private or link-local IPv4 addresses of this machine — every one
+//!     of them, each listener opened by name. Never 0.0.0.0, never a routable address. A PC with
+//!     a VPN, Radmin or a tether has addresses a phone cannot reach alongside the one it can, and
+//!     betting on a single address means betting on which interface holds the default route at
+//!     that instant. The QR still names one address, the likeliest; the window lists the rest so
+//!     the person can type another. Every address answers on the same token for the same five
+//!     minutes, so listening on all of them adds no way in that one of them did not already open;
 //!   * it is off until the person switches it on, and it switches itself off again after five
 //!     minutes. "Receive mode active · Expires 4:57" is the whole security model made visible;
 //!   * the address carries a token nobody can guess (`/u/<7 digits>`), and every other path on
@@ -30,6 +35,11 @@ use std::{
 };
 
 use serde_json::{json, Value};
+use windows::Win32::{
+    NetworkManagement::IpHelper::{GetAdaptersAddresses, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_MULTICAST, IP_ADAPTER_ADDRESSES_LH},
+    NetworkManagement::Ndis::IfOperStatusUp,
+    Networking::WinSock::{AF_INET, SOCKADDR_IN},
+};
 
 use crate::ctx::{now_ms, Ctx};
 
@@ -48,6 +58,57 @@ const MAX_TEXT: usize = 256 * 1024;
 fn local_ip(ip: Ipv4Addr) -> bool {
     let o = ip.octets();
     o[0] == 10 || (o[0] == 172 && (16..=31).contains(&o[1])) || (o[0] == 192 && o[1] == 168) || (o[0] == 169 && o[1] == 254) || o[0] == 127
+}
+
+/// Every private or link-local IPv4 this machine holds, with the adapter each one sits on, the
+/// default route's address first.
+///
+/// Probing a gateway tells you one address: the one whose interface the route table picks right
+/// now. This machine has two interfaces to the same phone — a USB tether that shows up as
+/// "Ethernet" and the hotspot as "Wi-Fi" — and they swap. So the adapters are read instead of
+/// guessed at, and the port is opened on all of them.
+pub fn private_ips() -> Vec<(Ipv4Addr, String)> {
+    let mut out: Vec<(Ipv4Addr, String)> = Vec::new();
+    let mut size = 32 * 1024u32;
+    let mut buf = vec![0u8; size as usize];
+    unsafe {
+        let flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+        if GetAdaptersAddresses(AF_INET.0 as u32, flags, None, Some(buf.as_mut_ptr() as *mut _), &mut size) != 0 {
+            buf.resize(size as usize, 0);
+            if GetAdaptersAddresses(AF_INET.0 as u32, flags, None, Some(buf.as_mut_ptr() as *mut _), &mut size) != 0 {
+                return out;
+            }
+        }
+        let mut a = buf.as_ptr() as *const IP_ADAPTER_ADDRESSES_LH;
+        while !a.is_null() {
+            let ad = &*a;
+            if ad.OperStatus == IfOperStatusUp {
+                let via = ad.FriendlyName.to_string().unwrap_or_default();
+                let mut u = ad.FirstUnicastAddress;
+                while !u.is_null() {
+                    let sa = (*u).Address.lpSockaddr;
+                    if !sa.is_null() && (*sa).sa_family == AF_INET {
+                        let b = (*(sa as *const SOCKADDR_IN)).sin_addr.S_un.S_un_b;
+                        let ip = Ipv4Addr::new(b.s_b1, b.s_b2, b.s_b3, b.s_b4);
+                        // the guarantee this module is built on: private or link-local only, and
+                        // a routable address is never bound whatever adapter it is sitting on
+                        if local_ip(ip) && !ip.is_loopback() && !out.iter().any(|(o, _)| *o == ip) {
+                            out.push((ip, via.clone()));
+                        }
+                    }
+                    u = (*u).Next;
+                }
+            }
+            a = ad.Next;
+        }
+    }
+    // the default route's address goes in the QR, so it leads the list
+    if let Some(first) = wifi_ip() {
+        if let Some(i) = out.iter().position(|(o, _)| *o == first) {
+            out.swap(0, i);
+        }
+    }
+    out
 }
 
 /// This machine's own address on the Wi-Fi it is actually using. A connect() on a UDP socket
@@ -87,7 +148,11 @@ pub enum Into {
 
 struct Session {
     token: String,
+    /// the address in the QR: the default route's, the one a phone on this Wi-Fi most likely reaches
     ip: Ipv4Addr,
+    /// every address the port is actually open on, with the adapter each sits on, so the window
+    /// can offer another when the first one does not open
+    addrs: Vec<Value>,
     until: f64,
     into: Into,
     /// the QR of the address, as an SVG path the page can draw
@@ -124,10 +189,13 @@ impl Receive {
                 "left": ((s.until - now_ms()) / 1000.0).max(0.0).round(),
                 "into": if s.into == Into::Shelf { "shelf" } else { "folder" },
                 "qr": s.qr,
+                "addrs": s.addrs,
                 "got": s.got,
                 "device": device_name(),
             }),
-            None => json!({ "on": false, "device": device_name(), "ip": wifi_ip().map(|i| i.to_string()) }),
+            // the address the panel shows before it is switched on: the default route's where
+            // there is one, otherwise whatever private address this PC does hold
+            None => json!({ "on": false, "device": device_name(), "ip": private_ips().first().map(|(i, _)| i.to_string()) }),
         }
     }
 
@@ -138,52 +206,66 @@ impl Receive {
     /// Switch receive mode on for five minutes. Returns false when this PC has no private
     /// address to open it on — there is no Wi-Fi to be on, and saying so beats a dead QR code.
     pub fn start(self: &Arc<Self>, into: Into) -> bool {
-        let Some(ip) = wifi_ip() else {
+        let found = private_ips();
+        if found.is_empty() {
             self.ctx.send("receive", json!({ "on": false, "error": "no-wifi", "device": device_name() }));
             return false;
-        };
+        }
         let token = digits(7);
+
+        // one listener per address, each bound by name. A phone reaches this PC on whichever of
+        // them it shares a network with, and nothing has to guess which that is.
+        let mut open: Vec<(Ipv4Addr, String, TcpListener)> = Vec::new();
+        for (ip, via) in found {
+            match TcpListener::bind(SocketAddrV4::new(ip, PORT)) {
+                Ok(l) => open.push((ip, via, l)),
+                Err(e) => nova_core::log::info(&format!("[receive] can't open {ip}:{PORT} ({via}): {e}")),
+            }
+        }
+        let Some((ip, _, _)) = open.first() else {
+            self.ctx.send("receive", json!({ "on": false, "error": "port", "device": device_name() }));
+            return false;
+        };
+        let ip = *ip;
+
         let url = format!("http://{ip}:{PORT}/u/{token}");
         let qr = qr_of(&url);
-        let listener = match TcpListener::bind(SocketAddrV4::new(ip, PORT)) {
-            Ok(l) => l,
-            Err(e) => {
-                nova_core::log::info(&format!("[receive] can't open {ip}:{PORT}: {e}"));
-                self.ctx.send("receive", json!({ "on": false, "error": "port", "device": device_name() }));
-                return false;
-            }
-        };
+        let addrs: Vec<Value> = open.iter().map(|(i, via, _)| json!({ "url": format!("{i}:{PORT}/u/{token}"), "ip": i.to_string(), "via": via })).collect();
         let epoch = self.epoch.fetch_add(1, Ordering::Relaxed) + 1;
-        *self.live.lock().unwrap() = Some(Session { token, ip, until: now_ms() + WINDOW_MS, into, qr, got: Vec::new() });
+        nova_core::log::info(&format!("[receive] open for five minutes on: {}", open.iter().map(|(i, v, _)| format!("{i} ({v})")).collect::<Vec<_>>().join(", ")));
+        *self.live.lock().unwrap() = Some(Session { token, ip, addrs, until: now_ms() + WINDOW_MS, into, qr, got: Vec::new() });
         self.serving.store(true, Ordering::Relaxed);
-        nova_core::log::info(&format!("[receive] open on {ip}:{PORT} for five minutes"));
 
-        let me = self.clone();
-        std::thread::spawn(move || {
-            let _ = listener.set_nonblocking(true);
-            loop {
-                if me.epoch.load(Ordering::Relaxed) != epoch {
-                    break;
-                }
-                let over = me.live.lock().unwrap().as_ref().is_none_or(|s| s.until <= now_ms());
-                if over {
-                    break;
-                }
-                match listener.accept() {
-                    Ok((sock, from)) => {
-                        // only a device on this Wi-Fi, never anything routable
-                        if !local_ip(*from.ip().to_string().parse::<Ipv4Addr>().as_ref().unwrap_or(&Ipv4Addr::UNSPECIFIED)) {
-                            continue;
-                        }
-                        let me2 = me.clone();
-                        std::thread::spawn(move || me2.serve(sock));
+        for (_, _, listener) in open {
+            let me = self.clone();
+            std::thread::spawn(move || {
+                let _ = listener.set_nonblocking(true);
+                loop {
+                    if me.epoch.load(Ordering::Relaxed) != epoch {
+                        break;
                     }
-                    // a refused or half-open connection is not a reason to shut the window: only
-                    // the clock and the person's own "Done" end a session
-                    Err(_) => std::thread::sleep(Duration::from_millis(120)),
+                    let over = me.live.lock().unwrap().as_ref().is_none_or(|s| s.until <= now_ms());
+                    if over {
+                        break;
+                    }
+                    match listener.accept() {
+                        Ok((sock, from)) => {
+                            // only a device on this Wi-Fi, never anything routable
+                            if !local_ip(*from.ip().to_string().parse::<Ipv4Addr>().as_ref().unwrap_or(&Ipv4Addr::UNSPECIFIED)) {
+                                continue;
+                            }
+                            let me2 = me.clone();
+                            std::thread::spawn(move || me2.serve(sock));
+                        }
+                        // a refused or half-open connection is not a reason to shut the window: only
+                        // the clock and the person's own "Done" end a session
+                        Err(_) => std::thread::sleep(Duration::from_millis(120)),
+                    }
                 }
-            }
-        });
+                // the listener is dropped here, which is what actually closes this address: every
+                // thread watches the same epoch, so one stop() closes all of them
+            });
+        }
 
         // ...and the countdown the island shows, so it ticks even with nothing arriving
         let me = self.clone();
@@ -549,6 +631,30 @@ mod qr_shape {
                 assert!(back[cy * w + cx + i], "finder top edge at {cx},{cy}");
                 assert!(back[(cy + 6) * w + cx + i], "finder bottom edge at {cx},{cy}");
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod addresses {
+    use super::*;
+
+    /// Whatever this machine's adapters look like, nothing routable may come back: the module's
+    /// one promise is that the receive port is never opened where the internet can reach it.
+    #[test]
+    fn every_address_offered_is_one_a_phone_on_the_same_network_could_hold() {
+        for (ip, _) in private_ips() {
+            assert!(local_ip(ip), "{ip} is not private or link-local");
+            assert!(!ip.is_loopback(), "{ip} is loopback -- no phone can reach it");
+        }
+    }
+
+    /// The default route's address leads the list, because that is the one the QR names.
+    #[test]
+    fn the_default_route_s_address_comes_first() {
+        let all = private_ips();
+        if let (Some(first), Some((head, _))) = (wifi_ip(), all.first()) {
+            assert_eq!(first, *head);
         }
     }
 }
