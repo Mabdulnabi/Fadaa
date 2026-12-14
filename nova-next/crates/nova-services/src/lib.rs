@@ -4,6 +4,7 @@ pub mod appnotify;
 pub mod calendar;
 pub mod ctx;
 pub mod network;
+pub mod link;
 pub mod netspeed;
 pub mod news;
 pub mod plugins;
