@@ -1,105 +1,99 @@
-/* فضاء Settings, 1.12.9 shape.
+/* فضاء Settings, 1.12.9 shape and 1.12.9 size.
  *
- * The window stopped being a sidebar and a list of grouped rows: the pages are a row of icons at
- * the top, and every setting is its own card with its own glyph. prefs.css still draws the parts;
- * this re-draws the shell around them, so prefs.js and prefs-i18n.js go on binding exactly the
- * same markup they always did.
+ * The window stopped being a sidebar and a list of grouped rows: the pages are one pill of icons
+ * sitting in the title bar itself -- not a band under it, which is what made the head heavy -- and
+ * every setting is its own card with its own glyph. The measurements below are the real ones, off
+ * a 706x742 window: 59px rows, 8px between them, 34px of air at the sides. prefs.css still draws
+ * the parts; this re-draws the shell around them, so prefs.js and prefs-i18n.js go on binding
+ * exactly the same markup they always did.
  */
 
 :root {
   --sheet: #1b1b20;
   --row: rgba(255, 255, 255, .055);
-  --row-hi: rgba(255, 255, 255, .085);
+  --row-hi: rgba(255, 255, 255, .105);
   --chip: rgba(255, 255, 255, .07);
   --on: #0a84ff;
 }
 
-body { background: var(--sheet); font-size: 14px; }
+body { background: var(--sheet); font-size: 13px; position: relative; }
 
-/* ---- the bar across the top: close, the pages, the name ---- */
-.titlebar { height: 64px; padding: 0 16px; background: none; }
+/* ---- one row across the top: close, the pages, the name ---- */
+.titlebar { height: 64px; padding: 0 20px; background: none; flex-direction: row-reverse; }
 .brand .logo { display: none; }
-.brand b { font-size: 15px; font-weight: 600; color: var(--text-2); }
+.brand b { font-size: 14.5px; font-weight: 600; color: var(--text-2); }
 .win-btns button[data-win="minimize"] { display: none; }
-.win-btns .close, .win-btns button {
-  width: 34px; height: 34px; border-radius: 17px; background: var(--chip); color: var(--text-2);
+.win-btns button {
+  width: 32px; height: 32px; border-radius: 16px; background: var(--chip); color: var(--text-2);
 }
+.win-btns button svg { width: 12px; height: 12px; }
 .win-btns .close:hover { background: #c42b1c; color: #fff; }
 
-/* ---- the pages, as one pill of icons ---- */
+/* ---- the pages, as one pill of icons, in that same row ---- */
 .body { flex-direction: column; }
 .side {
-  flex: none; width: auto; flex-direction: row; align-items: center; justify-content: center;
-  gap: 2px; padding: 4px; margin: 0 auto 10px; border-radius: 23px;
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5;
+  -webkit-app-region: no-drag;
+  flex: none; width: auto; flex-direction: row; align-items: center;
+  gap: 2px; padding: 3px; margin: 0; border-radius: 20px;
   background: rgba(255, 255, 255, .05); background-clip: padding-box;
 }
 .side .search, .side .side-group, .side .side-foot, .side .side-social { display: none; }
 .side a {
-  width: 38px; height: 38px; padding: 0; gap: 0; border-radius: 19px; justify-content: center;
+  width: 34px; height: 34px; padding: 0; gap: 0; border-radius: 17px; justify-content: center;
   font-size: 0; /* the name is kept for the search and for screen readers; only the open page says it */
 }
 .side a .ni { background: none !important; width: auto; height: auto; }
-.side a svg { width: 19px; height: 19px; }
-.side a.on { width: auto; padding: 0 14px; gap: 8px; font-size: 14px; font-weight: 600; background: var(--row-hi); }
+.side a svg { width: 18px; height: 18px; }
+.side a.on { width: auto; padding: 0 13px; gap: 7px; font-size: 13.5px; font-weight: 600; background: var(--row-hi); }
 .side a.on::before { display: none; }
 
 /* ---- the pages themselves ---- */
-main { padding: 0 20px 20px; }
+main { padding: 0 34px 18px; }
 .page-head { display: none; } /* the open tab already says which page this is */
-.group + .group { margin-top: 18px; }
+.group + .group { margin-top: 16px; }
 .group > h2 {
-  font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--text-3);
-  margin: 0 0 8px; padding: 0 4px;
+  font-size: 11.5px; font-weight: 600; letter-spacing: .04em; color: var(--text-3);
+  margin: 0 0 7px; padding: 0 4px;
 }
 
 /* ---- one setting, one card ---- */
 .card { background: none; box-shadow: none; border-radius: 0; overflow: visible; display: flex; flex-direction: column; gap: 8px; }
 .card .row, .group > .row {
-  background: var(--row); border-radius: 16px; min-height: 68px; padding: 12px 16px; gap: 14px;
-  box-shadow: none;
+  background: var(--row); border-radius: 14px; min-height: 59px; padding: 9px 14px; gap: 12px;
+  box-shadow: none; justify-content: flex-start;
 }
 .row + .row { box-shadow: none; }
-.row.sub, .row.sub2 { padding-left: 16px; padding-right: 16px; }
-.row.col { flex-direction: column; align-items: stretch; gap: 12px; }
-.row > b, .txt b { font-size: 14.5px; font-weight: 600; }
-.txt small, .row small.val { font-size: 12.5px; color: var(--text-3); line-height: 1.45; }
+.row.sub, .row.sub2 { padding-left: 14px; padding-right: 14px; }
+.row.col { flex-direction: column; align-items: stretch; gap: 10px; }
+.card .row > :last-child, .group > .row > :last-child { margin-inline-start: auto; }
+.row.col > :last-child { margin-inline-start: 0; }
+.row > b, .txt b { font-size: 14px; font-weight: 600; }
+.txt { gap: 1px; }
+.txt small, .row small.val { font-size: 11.5px; color: var(--text-3); line-height: 1.4; }
 
 /* the glyph that says what the row is about (fadaa-settings.js puts it there) */
 .row > .r-ico {
-  flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  flex: none; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center;
   background: var(--chip); color: var(--text-2);
 }
-.row > .r-ico svg { width: 19px; height: 19px; stroke-width: 1.8; }
+.row > .r-ico svg { width: 17px; height: 17px; stroke-width: 1.8; }
 .row.col > .r-ico { display: none; }
 
-/* a row that Pro pays for, said once, next to the name */
-.pro {
-  margin-inline-start: 8px; padding: 1px 7px; border-radius: 7px; font-size: 10.5px; font-weight: 700;
-  letter-spacing: .02em; color: #1b1b20; background: var(--gold, #e5a93c); vertical-align: 2px;
-}
-
 /* ---- the controls ---- */
-.sw { width: 52px; height: 31px; border-radius: 16px; }
-.sw::after { width: 27px; height: 27px; top: 2px; left: 2px; }
+.sw { width: 48px; height: 28px; border-radius: 14px; }
+.sw::after { width: 24px; height: 24px; top: 2px; left: 2px; }
 .sw:checked { background: var(--on); }
-.sw:checked::after { transform: translateX(21px); }
-.seg { padding: 4px; border-radius: 13px; background: rgba(0, 0, 0, .32); box-shadow: none; }
-.seg button { height: 30px; padding: 0 14px; border-radius: 10px; font-size: 13px; }
+.sw:checked::after { transform: translateX(20px); }
+.seg { padding: 3px; border-radius: 11px; background: rgba(0, 0, 0, .32); box-shadow: none; }
+.seg button { height: 27px; padding: 0 12px; border-radius: 9px; font-size: 12.5px; }
 .seg button[aria-checked="true"] { background: var(--row-hi); }
-.btn { height: 32px; border-radius: 10px; }
+.btn { height: 30px; border-radius: 9px; }
 
 /* ---- "saved" ---- */
 .saved {
-  position: static; margin: 0 24px 14px auto; display: flex; align-items: center; gap: 7px;
-  font-size: 12.5px; color: var(--text-3); background: none; box-shadow: none; padding: 0;
+  position: static; margin: 0 34px 12px auto; display: flex; align-items: center; gap: 7px;
+  font-size: 12px; color: var(--text-3); background: none; box-shadow: none; padding: 0;
   opacity: 1; transform: none;
 }
-.saved::before { content: ""; width: 7px; height: 7px; border-radius: 4px; background: var(--on); }
-
-/* ---- the row reads right to left: glyph, then what it is, then the control at the far end ---- */
-.card .row, .group > .row { justify-content: flex-start; }
-.card .row > :last-child, .group > .row > :last-child { margin-inline-start: auto; }
-.row.col > :last-child { margin-inline-start: 0; }
-
-/* the name of the window sits opposite the close button, as the page title does */
-.titlebar { flex-direction: row-reverse; }
+.saved::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: var(--on); }
