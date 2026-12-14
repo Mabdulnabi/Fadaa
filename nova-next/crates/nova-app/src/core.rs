@@ -102,7 +102,7 @@ pub struct Core {
 
 impl Core {
     pub fn new(win: Window, send: Box<dyn Fn(&str, Value)>, store: Store, features: Features) -> Core {
-        let mut prefs: Map<String, Value> = json!({ "ax": null, "ay": null, "docked": false, "vertical": false, "side": "right" }).as_object().unwrap().clone();
+        let mut prefs: Map<String, Value> = json!({ "ax": null, "ay": null, "docked": false, "onTaskbar": false, "vertical": false, "side": "right" }).as_object().unwrap().clone();
         if let Some(Value::Object(saved)) = store.load("settings.json") {
             for (k, v) in saved {
                 prefs.insert(k, v);
@@ -125,6 +125,11 @@ impl Core {
     }
     fn docked(&self) -> bool {
         self.pref_bool("docked")
+    }
+    /// Dropped onto the taskbar: the island window is away and the taskbar strip speaks for it
+    /// (nova-app/src/taskbar.rs). Ctrl+Alt+I brings it back.
+    pub fn on_taskbar(&self) -> bool {
+        self.pref_bool("onTaskbar") && !self.vertical()
     }
     fn side(&self) -> String {
         self.prefs.get("side").and_then(Value::as_str).unwrap_or("right").to_string()
@@ -312,7 +317,7 @@ impl Core {
     }
 
     pub fn reset_position(&mut self) {
-        for k in ["docked", "vertical", "placed"] {
+        for k in ["docked", "onTaskbar", "vertical", "placed"] {
             self.prefs.insert(k.into(), json!(false));
         }
         self.anchor = Some(Self::default_anchor());
@@ -391,7 +396,18 @@ impl Core {
                 next.x = center;
             }
         }
+        // The taskbar is the strip of screen the work area leaves out at the bottom. Dropped on it,
+        // the island goes *into* it rather than floating over it: the window leaves and the taskbar
+        // strip says what the closed island was saying. It is the same magnet as the top edge, at
+        // the other end of the screen -- the only two edges the island has anywhere to go.
+        let wa = screen::nearest(px, py).work_area;
+        let tb_top = wa.y + wa.height;
+        let on_taskbar = !docked && tb_top < b.y + b.height - 1.0 && py >= tb_top - SNAP_PX;
+        if on_taskbar {
+            next.y = tb_top;
+        }
         self.prefs.insert("docked".into(), json!(docked));
+        self.prefs.insert("onTaskbar".into(), json!(on_taskbar));
         self.anchor = Some(next);
         self.layout();
     }
@@ -409,6 +425,8 @@ impl Core {
         }
         self.drag_from = None;
         self.save_position();
+        // dropped on the taskbar: the window goes, the strip comes
+        self.update_visibility();
         // don't pop the island open right after a move; re-arm when the cursor leaves
         self.suppress_until_leave = true;
         (self.send)("hover", json!(false));
@@ -417,7 +435,7 @@ impl Core {
     }
 
     pub fn update_visibility(&mut self) {
-        let show = !self.user_hidden && !(self.fullscreen_hidden && self.features.bool("hideFullscreen"));
+        let show = !self.user_hidden && !self.on_taskbar() && !(self.fullscreen_hidden && self.features.bool("hideFullscreen"));
         if show && !self.win.visible() {
             self.win.show_inactive();
         }
@@ -507,6 +525,18 @@ impl Core {
 
     /// Ctrl+Alt+I
     pub fn toggle(&mut self) {
+        // on the taskbar there is no island to open: this brings it back instead, to the top edge,
+        // because the place it was dropped is the taskbar and leaving it there would drop it
+        // straight back in.
+        if self.on_taskbar() {
+            self.prefs.insert("onTaskbar".into(), json!(false));
+            self.prefs.insert("docked".into(), json!(true));
+            self.anchor = Some(Self::default_anchor());
+            self.layout();
+            self.save_position();
+            self.update_visibility();
+            return;
+        }
         if self.ghost {
             self.ghost_open = true;
             self.update_ghost();

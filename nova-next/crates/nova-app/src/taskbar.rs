@@ -128,7 +128,7 @@ pub fn on_line(app: &Rc<RefCell<App>>, line: &Value) {
     let (on, still, theme, prayer_cache) = {
         let a = app.borrow();
         let f = &a.core.features;
-        (f.bool("taskbarStrip") || (f.bool("taskbarView") && a.core.is_line()), f.bool("noAnimations"), f.get()["theme"].as_str().unwrap_or("").to_string(), a.prayer.snapshot())
+        (f.bool("taskbarStrip") || a.core.on_taskbar() || (f.bool("taskbarView") && a.core.is_line()), f.bool("noAnimations"), f.get()["theme"].as_str().unwrap_or("").to_string(), a.prayer.snapshot())
     };
     nova_sys::taskbar::WANTED.store(on, Ordering::Relaxed);
     ST.with(|st| {
